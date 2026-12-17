@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "compare": "tsx scripts/compare.ts",
-    "eval": "tsx scripts/eval-real.ts"
+    "eval": "tsx scripts/eval-real.ts",
+    "eval:all": "tsx scripts/eval.ts"
   },
   "engines": {
     "node": ">=20"

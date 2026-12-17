@@ -1,0 +1,413 @@
+#!/usr/bin/env python3
+"""Generate the ProofDesk synthetic proof dataset (100 fake X-post screenshots with known copies).
+
+Adapted from eval/spike-reference/generate.py. Everything shown is obviously fake demo data
+(FAKEX app, demo_viewer_NN viewers, fake project names, sample_user replies).
+
+Composition (fixed seed, deterministic):
+  40 originals  10 posts x 4 viewers. Each viewer is a persona (username, avatar, device iOS/Android,
+                carrier, theme); each screenshot has its own clock, battery, signal, scroll offset,
+                time since posting (so engagement counts and "ago" differ), reply order and feed item above.
+  35 copyA      "same image": crop, JPEG re-save, resize, WhatsApp/Telegram-style recompression,
+                small screenshot-of-screenshot border, and combinations, applied to the original file.
+  25 copyB      "same screen details": re-rendered from the same state (same clock, viewer, scroll),
+                with a small difference: notification badge, scroll by a few px, engagement counts,
+                or a different device scale.
+
+Output: eval/synthetic/images/*.jpg (JPEG q90) and eval/synthetic/labels.json.
+
+Usage (Playwright + Pillow; Chrome at /usr/bin/google-chrome):
+  /workspace/proofdesk-spike/.venv/bin/python eval/generator/generate.py
+"""
+import io
+import json
+import random
+import shutil
+from pathlib import Path
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+OUT_DIR = REPO / "eval" / "synthetic"
+IMG_DIR = OUT_DIR / "images"
+TPL = (HERE / "template.html").read_text()
+SEED = 20261217
+JPEG_Q = 90
+DSF = 2  # device scale factor for originals
+
+DEVICES = {
+    "ios": dict(platform="ios", vw=390, vh=844),
+    "android": dict(platform="android", vw=360, vh=800),
+    "android-l": dict(platform="android", vw=412, vh=915),
+}
+CARRIERS = ["FakeTel", "DemoMobile", "TestNet 4G", "Sample Cell"]
+NOTI_COLORS = ["#1d9bf0", "#25d366", "#f91880", "#ffad1f", "#7856ff", "#ff6b00"]
+AV_COLORS = ["#e0245e", "#17bf63", "#794bc4", "#f45d22", "#1da1f2", "#8899a6", "#ffad1f", "#0f766e"]
+
+# 10 fake posts. Text says outright that it is demo content.
+POSTS = [
+    dict(name="Fakechain Labs", handle="fakechain_demo", media=True,
+         text="[DEMO POST] The Fakechain test vault is live.\nReply with a sample group link and tell us what you are pretending to build this week."),
+    dict(name="Example DAO", handle="example_dao_test", media=False,
+         text="[DEMO POST] Example DAO proposal #000 passed in this made-up vote. Thanks to every imaginary member who took part."),
+    dict(name="Placeholder Swap", handle="placeholder_swap", media=True,
+         text="[DEMO POST] Weekly placeholder recap: volume went up, then sideways, then up again. None of these numbers are real."),
+    dict(name="Mock Protocol", handle="mock_protocol_xyz", media=False,
+         text="[DEMO POST] Mock testnet challenge results: 1,234 pretend submissions and 56 pretend winners. Congrats to all the test builders!"),
+    dict(name="Sample Network", handle="sample_net_demo", media=True,
+         text="[DEMO POST] Sample Network workshop this Saturday in Testville. Bring a laptop, we will build a fake payment app together."),
+    dict(name="Dummy Robotics", handle="dummy_robotics", media=False,
+         text="[DEMO POST] The Dummy Robotics sim challenge opens Monday. No hardware needed, no robots harmed, nothing here is real."),
+    dict(name="Lorem Finance", handle="lorem_ipsum_fi", media=True,
+         text="[DEMO POST] Lorem ipsum dolor sit amet: five lessons from three imaginary campaigns we ran this year. Thread below."),
+    dict(name="Test Notes", handle="test_notes_demo", media=False,
+         text="[DEMO POST] Reminder: good test notes answer three questions. What changed, who it affects, and what to do next."),
+    dict(name="Fictional Radio", handle="fictional_radio", media=True,
+         text="[DEMO POST] Live space tonight at 8pm in a fictional time zone: demo creators talk payouts and burnout. Set a reminder."),
+    dict(name="Pretend Code Club", handle="pretend_codeclub", media=False,
+         text="[DEMO POST] Open source Sunday (pretend edition): pick one issue labelled good-first-issue and open a sample PR."),
+]
+
+REPLIES_PER_POST = 8
+_OPEN = ["Sample reply:", "Test comment:", "Demo question:", "Placeholder:", "Fake reply:", "Example:", "Mock reply:",
+         "Test reply:", "Pretend comment:", "Dummy reply:", "Lorem reply:", "Not a real reply:"]
+_BODY = ["this is great, joining now", "looks good to me", "is there a recording", "count me in for next week",
+         "bookmarked for later", "where do I sign up", "first time seeing this", "my imaginary team is in",
+         "can we get the slides", "how many spots are left", "shared with my test group", "what time zone is that",
+         "the demo link works for me", "sending this to my mock DAO", "any rewards for this", "is this on mainnet"]
+_TAIL = ["", "!", " 🙌", " (demo)", " lol", " 🔥", "?", " — test", " 👀", " thanks!"]
+
+
+def post_replies(post_idx):
+    """Each post has its own replies and reply authors (as on a real feed). Own RNG, so the main stream is unchanged."""
+    r = random.Random(SEED + 500 + post_idx)
+    out = []
+    for k in range(REPLIES_PER_POST):
+        num = r.randint(10, 999)
+        out.append((f"Sample User {num}", f"sample_user_{num}", f"{r.choice(_OPEN)} {r.choice(_BODY)}{r.choice(_TAIL)}"))
+    return out
+
+
+POST_REPLIES = [post_replies(i) for i in range(10)]
+
+FILLERS = [
+    ("Demo Weather Bot", "demo_weather", "Fake forecast for Testville: sunny with a chance of sample data."),
+    ("Sample News", "sample_news_x", "Not real news: local test team ships a placeholder feature."),
+    ("Mock Memes", "mock_memes", "Imagine a funny picture here. This is a demo feed item."),
+    ("Example Jobs", "example_jobs", "Hiring (not really): pretend engineer for an imaginary startup."),
+    ("Lorem Daily", "lorem_daily", "Lorem ipsum dolor sit amet, consectetur demo elit."),
+    ("Test Sports", "test_sports_fc", "Fake FC 2 - 1 Sample United in a match that never happened."),
+]
+
+# 12 viewer personas (contributors). Each has a fixed username, avatar, device, carrier and theme.
+PERSONAS = []
+_prng = random.Random(SEED + 1)
+for i in range(12):
+    dev = ["ios", "android", "android-l", "ios"][i % 4]
+    PERSONAS.append(dict(
+        viewer_id=f"v{i + 1:02d}",
+        username=f"demo_viewer_{i + 1:02d}",
+        vcolor=AV_COLORS[i % len(AV_COLORS)],
+        device=dev,
+        dark=(i // 2) % 2 == 0,
+        carrier=_prng.choice(CARRIERS),
+        battery_pct_shown=_prng.random() < 0.6,
+    ))
+
+
+def svg_wifi(level):
+    op = [1 if i < level else 0.3 for i in range(3)]
+    return (f'<svg width="18" height="14" viewBox="0 0 18 14" fill="currentColor">'
+            f'<path d="M9 13.2 6.6 10.4a3.6 3.6 0 0 1 4.8 0z" opacity="{op[0]}"/>'
+            f'<path d="M9 8.3c-1.4 0-2.7.5-3.7 1.4L3.8 8.1A7.6 7.6 0 0 1 9 6.1c2 0 3.8.7 5.2 2l-1.5 1.6A5.4 5.4 0 0 0 9 8.3z" opacity="{op[1]}"/>'
+            f'<path d="M9 3.2C6.4 3.2 4 4.2 2.2 5.9L.7 4.3A11.8 11.8 0 0 1 9 .9c3.2 0 6.1 1.3 8.3 3.4l-1.5 1.6A9.6 9.6 0 0 0 9 3.2z" opacity="{op[2]}"/></svg>')
+
+
+def bars(level):
+    hs = [5, 8, 11, 14]
+    return '<span class="bars">' + "".join(
+        f'<i class="{"" if i < level else "off"}" style="height:{h}px"></i>' for i, h in enumerate(hs)) + "</span>"
+
+
+def fmt_k(n):
+    return f"{n / 1000:.1f}K" if n >= 1000 else str(n)
+
+
+def ago_text(minutes):
+    return f"{minutes}m" if minutes < 60 else f"{minutes // 60}h"
+
+
+def render_html(s):
+    ios = s["platform"] == "ios"
+    dark = s["dark"]
+    p = POSTS[s["post_idx"]]
+    sbh = 54 if ios else 30
+    vals = dict(
+        FONT='"Inter", "DejaVu Sans", sans-serif' if ios else '"Roboto", "DejaVu Sans", sans-serif',
+        BG="#000000" if dark else "#ffffff",
+        FG="#e7e9ea" if dark else "#0f1419",
+        MUT="#71767b",
+        LINE="#2f3336" if dark else "#eff3f4",
+        SBH=str(sbh), SBPAD="30" if ios else "14", SBF="17" if ios else "14",
+        CLOCK=s["clock"],
+        ISLAND='<div class="island"></div>' if ios else "",
+        HOME='<div class="home"></div>' if ios else "",
+        NAVH="78" if ios else "60",
+        MEDIAH=str(s["media_h"]),
+        SCROLLTOP=str(sbh + 52 + 50),
+        SCROLL=str(s["scroll"]),
+        SIGNAL=bars(s["signal"]),
+        WIFI=svg_wifi(s["wifi"]),
+        VCOLOR=s["vcolor"], VINITIAL=s["username"][-2:], VIEWER=s["username"],
+        AVCOLOR=s["avcolor"], NAME=p["name"], HANDLE=p["handle"], AGO=ago_text(s["minutes"]), TEXT=p["text"],
+        POSTTIME=s["post_time"], DATE=s["date"], VIEWS=fmt_k(s["views"]),
+        REPOSTS=str(s["reposts"]), QUOTES=str(s["quotes"]), LIKES=fmt_k(s["likes"]), BKM=str(s["bookmarks"]),
+        BADGE=f'<span class="badge">{s["badge"]}</span>' if s["badge"] else "",
+    )
+    if ios:
+        vals["NOTI"] = ""
+        vals["CARRIER"] = ""
+        vals["BATT"] = (f'<span class="batt"><span>{s["battery"]}{"%" if s["battery_pct_shown"] else ""}</span>'
+                        f'<span class="baticon"><b style="width:{s["battery"]}%"></b></span></span>') if s["battery_pct_shown"] else \
+            f'<span class="batt"><span class="baticon"><b style="width:{s["battery"]}%"></b></span></span>'
+    else:
+        vals["NOTI"] = "".join(f'<span style="background:{c}"></span>' for c in s["noti"])
+        vals["CARRIER"] = f'<span class="carrier">{s["carrier"]}</span>'
+        vals["BATT"] = f'<span class="batt"><span>{s["battery"]}%</span></span>'
+    if p["media"]:
+        c1, c2 = s["media_colors"]
+        vals["MEDIA"] = (f'<div class="media" style="background:linear-gradient(135deg,{c1},{c2})">'
+                         f'<div style="position:absolute;left:18px;bottom:16px;color:#fff;font-weight:700;font-size:20px">DEMO IMAGE · {p["name"]}</div></div>')
+    else:
+        vals["MEDIA"] = ""
+    fn, fh, ft = FILLERS[s["filler"]]
+    vals["FILLER"] = (f'<div class="filler"><span class="av" style="background:{AV_COLORS[s["filler"] % len(AV_COLORS)]}"></span>'
+                      f'<div class="body"><div><span class="name">{fn}</span> <span class="handle">@{fh} · {s["filler_ago"]}</span></div>'
+                      f'<div class="rtext">{ft}</div></div></div>')
+    rep = ""
+    for k, ri in enumerate(s["replies"]):
+        rname, rhandle, rtext = POST_REPLIES[s["post_idx"]][ri]
+        rep += (f'<div class="reply"><span class="av" style="background:{AV_COLORS[(ri + 3) % len(AV_COLORS)]}"></span>'
+                f'<div><div><span class="name" style="font-size:15px">{rname}</span> '
+                f'<span class="handle" style="font-size:14px">@{rhandle} · {ago_text(max(1, s["minutes"] - 1 - 7 * k - ri))}</span></div>'
+                f'<div class="rtext">{rtext}</div></div></div>')
+    vals["REPLIES"] = rep
+    html = TPL
+    for k, v in vals.items():
+        html = html.replace(f"__{k}__", v)
+    return html
+
+
+def make_state(rng, post_idx, persona, used_clocks):
+    pr = random.Random(SEED + 100 + post_idx)  # post-level fields: same for everyone who sees the post
+    dev = DEVICES[persona["device"]]
+    while True:
+        clock = f"{rng.randint(1, 12)}:{rng.randint(0, 59):02d}"
+        if clock not in used_clocks:
+            break
+    used_clocks.add(clock)
+    base_views, base_likes = pr.randint(3000, 40000), pr.randint(50, 900)
+    base_reposts, base_quotes, base_bkm = pr.randint(10, 200), pr.randint(1, 40), pr.randint(1, 80)
+    minutes = rng.randint(6, 900)  # when this viewer took the screenshot, minutes after posting
+    g = 1 + minutes / 240
+    s = dict(
+        post_idx=post_idx, viewer_id=persona["viewer_id"], username=persona["username"], vcolor=persona["vcolor"],
+        device=persona["device"], platform=dev["platform"], vw=dev["vw"], vh=dev["vh"], dsf=DSF,
+        dark=persona["dark"], carrier=persona["carrier"], battery_pct_shown=persona["battery_pct_shown"],
+        clock=clock, battery=rng.randint(5, 100), signal=rng.randint(1, 4), wifi=rng.randint(1, 3),
+        noti=rng.sample(NOTI_COLORS, rng.randint(0, 3)) if dev["platform"] == "android" else [],
+        badge=rng.choice([0, 0, 1, 2, 3, 5]),
+        scroll=rng.randint(20, 200),
+        filler=rng.randrange(len(FILLERS)), filler_ago=f"{rng.randint(1, 23)}h",
+        replies=rng.sample(range(REPLIES_PER_POST), 4),
+        minutes=minutes,
+        avcolor=pr.choice(AV_COLORS),
+        post_time=f"{pr.randint(1, 12)}:{pr.randint(0, 59):02d} {pr.choice(['AM', 'PM'])}",
+        date=pr.choice(["Dec 14, 2026", "Dec 15, 2026", "Dec 16, 2026"]),
+        media_colors=pr.sample(["#1d3b8b", "#6b21a8", "#0f766e", "#b45309", "#be123c", "#1e40af", "#065f46"], 2),
+        media_h=210,
+        views=int(base_views * g), likes=int(base_likes * g), reposts=int(base_reposts * g),
+        quotes=int(base_quotes * g), bookmarks=int(base_bkm * g),
+    )
+    return s
+
+
+class Renderer:
+    def __init__(self, pw):
+        self.browser = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+        self.pages = {}
+
+    def shot(self, s):
+        key = (s["vw"], s["vh"], s["dsf"])
+        if key not in self.pages:
+            self.pages[key] = self.browser.new_page(viewport={"width": s["vw"], "height": s["vh"]}, device_scale_factor=s["dsf"])
+        pg = self.pages[key]
+        pg.set_content(render_html(s), wait_until="load")
+        return Image.open(io.BytesIO(pg.screenshot(type="png"))).convert("RGB")
+
+    def close(self):
+        self.browser.close()
+
+
+# ---------------- copyA transforms (operate on the original file as delivered) ----------------
+def jpeg_roundtrip(im, q):
+    b = io.BytesIO()
+    im.convert("RGB").save(b, "JPEG", quality=q)
+    b.seek(0)
+    return Image.open(b).convert("RGB")
+
+
+def long_edge(im, n):
+    w, h = im.size
+    f = n / max(w, h)
+    return im if f >= 1 else im.resize((round(w * f), round(h * f)), Image.LANCZOS)
+
+
+def t_crop(im, r):
+    w, h = im.size
+    frac = r.uniform(0.05, 0.20)
+    top = int(h * frac * r.uniform(0.0, 0.25))
+    bottom = int(h * frac) - top
+    side = int(w * frac * r.uniform(0.2, 0.6))
+    left = int(side * r.uniform(0.3, 0.7))
+    return im.crop((left, top, w - (side - left), h - bottom)), f"crop{round(frac * 100)}"
+
+
+def t_jpeg(im, r):
+    q = r.randint(50, 85)
+    return jpeg_roundtrip(im, q), f"jpeg{q}"
+
+
+def t_resize(im, r):
+    f = r.choice([0.5, 0.6, 0.75, 1.25])
+    w, h = im.size
+    return im.resize((round(w * f), round(h * f)), Image.LANCZOS), f"resize{f}"
+
+
+def t_whatsapp(im, r):
+    return jpeg_roundtrip(long_edge(im, 1600), 65), "whatsapp"
+
+
+def t_telegram(im, r):
+    return jpeg_roundtrip(long_edge(im, 1280), 80), "telegram"
+
+
+def t_sos(im, r):
+    """Screenshot of the screenshot viewed in a photo viewer: slightly smaller, small border."""
+    scale = r.uniform(0.85, 0.95)
+    w, h = im.size
+    small = im.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
+    bw = round(w * (1 - scale) / 2)
+    bt = round(h * r.uniform(0.02, 0.05))
+    bb = round(h * r.uniform(0.02, 0.05))
+    bg = r.choice([(0, 0, 0), (18, 18, 18), (242, 242, 242)])
+    canvas = Image.new("RGB", (small.size[0] + 2 * bw, small.size[1] + bt + bb), bg)
+    canvas.paste(small, (bw, bt))
+    out_w = r.choice([720, 780, 828])
+    f = out_w / canvas.size[0]
+    return canvas.resize((out_w, round(canvas.size[1] * f)), Image.LANCZOS), f"screenshot-border{scale:.2f}"
+
+
+COPYA_RECIPES = [
+    [t_crop], [t_jpeg], [t_resize], [t_whatsapp], [t_telegram], [t_sos],
+    [t_crop, t_whatsapp], [t_resize, t_telegram], [t_crop, t_jpeg], [t_sos, t_whatsapp],
+    [t_whatsapp, t_telegram], [t_crop, t_resize],
+]
+
+# ---------------- copyB variants (re-render the same screen state) ----------------
+COPYB_VARIANTS = ["badge", "scroll", "counts", "scale", "counts+scroll", "badge+scale"]
+
+
+def copyb_state(s, kind, r):
+    v = dict(s)
+    desc = []
+    for part in kind.split("+"):
+        if part == "badge":
+            v["badge"] = (s["badge"] + r.randint(1, 4)) if r.random() < 0.7 or not s["badge"] else 0
+            if v["platform"] == "android":
+                v["noti"] = r.sample(NOTI_COLORS, r.randint(1, 3))
+            desc.append(f"badge {s['badge']}->{v['badge']}")
+        elif part == "scroll":
+            d = r.choice([-6, -4, -3, -2, 2, 3, 4, 6])
+            v["scroll"] = s["scroll"] + d
+            desc.append(f"scroll {d:+d}px")
+        elif part == "counts":
+            v["likes"] = s["likes"] + r.randint(1, 9)
+            v["views"] = s["views"] + r.randint(100, 900)
+            v["bookmarks"] = s["bookmarks"] + r.randint(0, 2)
+            desc.append("counts")
+        elif part == "scale":
+            v["dsf"] = r.choice([1.5, 2.5])
+            desc.append(f"scale {v['dsf']}x")
+    return v, ", ".join(desc)
+
+
+def save_jpeg(im, path):
+    im.convert("RGB").save(path, "JPEG", quality=JPEG_Q)
+
+
+def main():
+    rng = random.Random(SEED)
+    if IMG_DIR.exists():
+        shutil.rmtree(IMG_DIR)
+    IMG_DIR.mkdir(parents=True)
+    labels = []
+    states = {}
+    originals = {}
+    with sync_playwright() as pw:
+        R = Renderer(pw)
+        # 40 originals
+        for pi in range(len(POSTS)):
+            personas = rng.sample(PERSONAS, 4)
+            used_clocks = set()
+            for persona in personas:
+                s = make_state(rng, pi, persona, used_clocks)
+                oid = f"p{pi:02d}{persona['viewer_id']}"
+                im = R.shot(s)
+                save_jpeg(im, IMG_DIR / f"{oid}.jpg")
+                originals[oid] = Image.open(IMG_DIR / f"{oid}.jpg").convert("RGB")  # copies start from the delivered file
+                states[oid] = s
+                labels.append(dict(id=oid, file=f"images/{oid}.jpg", kind="original", post=f"p{pi:02d}", viewer=persona["viewer_id"],
+                                   source=None, transform=None, device=s["device"], theme="dark" if s["dark"] else "light",
+                                   clock=s["clock"], scroll=s["scroll"], dsf=s["dsf"], size=list(im.size)))
+        oids = list(originals)
+        # 35 copyA of distinct originals
+        for k, oid in enumerate(rng.sample(oids, 35)):
+            recipe = COPYA_RECIPES[k % len(COPYA_RECIPES)]
+            im, parts = originals[oid], []
+            for fn in recipe:
+                im, d = fn(im, rng)
+                parts.append(d)
+            cid = f"{oid}_a"
+            save_jpeg(im, IMG_DIR / f"{cid}.jpg")
+            s = states[oid]
+            labels.append(dict(id=cid, file=f"images/{cid}.jpg", kind="copyA", post=f"p{s['post_idx']:02d}", viewer=s["viewer_id"],
+                               source=oid, transform="+".join(parts), device=s["device"], theme="dark" if s["dark"] else "light",
+                               clock=s["clock"], scroll=s["scroll"], dsf=s["dsf"], size=list(im.size)))
+        # 25 copyB of distinct originals
+        for k, oid in enumerate(rng.sample(oids, 25)):
+            v, desc = copyb_state(states[oid], COPYB_VARIANTS[k % len(COPYB_VARIANTS)], rng)
+            im = R.shot(v)
+            cid = f"{oid}_b"
+            save_jpeg(im, IMG_DIR / f"{cid}.jpg")
+            labels.append(dict(id=cid, file=f"images/{cid}.jpg", kind="copyB", post=f"p{v['post_idx']:02d}", viewer=v["viewer_id"],
+                               source=oid, transform=f"re-render: {desc}", device=v["device"], theme="dark" if v["dark"] else "light",
+                               clock=v["clock"], scroll=v["scroll"], dsf=v["dsf"], size=list(im.size)))
+        R.close()
+
+    meta = dict(
+        description="ProofDesk synthetic proof screenshots. All content is fake demo data generated by eval/generator/generate.py.",
+        seed=SEED, jpegQuality=JPEG_Q,
+        counts={k: sum(1 for l in labels if l["kind"] == k) for k in ("original", "copyA", "copyB")},
+        personas=[{k: p[k] for k in ("viewer_id", "username", "device", "dark", "carrier")} for p in PERSONAS],
+        images=labels,
+    )
+    (OUT_DIR / "labels.json").write_text(json.dumps(meta, indent=1) + "\n")
+    total = sum(f.stat().st_size for f in IMG_DIR.glob("*.jpg"))
+    print(f"images: {len(labels)} {meta['counts']}  total {total / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()

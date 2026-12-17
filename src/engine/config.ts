@@ -15,10 +15,17 @@ export const DEFAULT_CONFIG = {
   contentBottom: 0.88,
   /** Number of equal horizontal strips the content band is divided into for the spread measure. */
   strips: 10,
-  /** Hash flag: min(pHash, dHash) <= this means near-identical image. */
-  hashSame: 4,
-  /** Feature flags need inliers in at least this many strips (does not apply to the hash flag). */
-  minStripSpread: 5,
+  /**
+   * Hash flag: min(pHash, dHash) <= this means near-identical image.
+   * 4 in the spike; 3 since the milestone-1 eval (docs/eval-results.md): at 4, unrelated screenshots with the
+   * same app layout and theme were flagged by the hash alone.
+   */
+  hashSame: 3,
+  /**
+   * Feature flags need inliers in at least this many strips (does not apply to the hash flag).
+   * 5 in the spike; 6 since the milestone-1 eval (removes a real profile-page false flag at 5 strips).
+   */
+  minStripSpread: 6,
   /** content inliers >= this -> 'content-match'. */
   contentMatch: 220,
   /** min hash <= hashNear and content inliers >= hashContentInliers -> 'hash+content'. */

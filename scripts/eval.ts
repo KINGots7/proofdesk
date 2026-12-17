@@ -1,0 +1,582 @@
+/**
+ * ProofDesk evaluation harness: synthetic dataset (eval/synthetic, committed) + private real screenshots
+ * (eval/private, never committed), at four compression levels, using the shipping engine (src/engine).
+ *
+ *   npm run eval:all [-- --levels delivered,double] [--datasets synthetic,real] [--no-ocr]
+ *
+ * - Each level is applied to every image with sharp, each image is fingerprinted ONCE per level and the
+ *   fingerprints (plus lazily read status-bar clocks) are cached in eval/out/cache/ so reruns are fast.
+ * - Pairs: all pairs among the images of a dataset (falls back to labelled pairs + a fixed-seed sample of
+ *   1500 unrelated pairs if the measured compare() time would push a level over ~25 minutes).
+ * - Clock OCR (tesseract.js, tessdata_fast, cached in eval/out/tesseract/) runs lazily, exactly like
+ *   compareFingerprintsWithClock(): only when the engine reports needsClock.
+ * - The spread rule is evaluated by also deciding every pair with minStripSpread = 0 (same metrics).
+ * Writes eval/out/report.json (per-pair rows, no image data) and docs/eval-results.md.
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import sharp from "sharp";
+import {
+  compare,
+  compareFingerprintsWithClock,
+  decide,
+  DEFAULT_CONFIG,
+  fingerprint,
+  init,
+  type CompareResult,
+  type Fingerprint,
+  type ImageDataLike,
+} from "../src/engine/index";
+import { TesseractClockReader } from "../src/engine/clock-tesseract";
+import { loadImageFile } from "../src/engine/node";
+
+const OUT = "eval/out";
+const CACHE = join(OUT, "cache");
+const DOC = "docs/eval-results.md";
+const MANUAL_MARK = "<!-- manual notes below this line are kept when the report is regenerated -->";
+const BUDGET_MS_PER_LEVEL = 25 * 60 * 1000;
+const SAMPLE_UNRELATED = 1500;
+
+const LEVELS = ["delivered", "whatsapp", "telegram", "double"] as const;
+type Level = (typeof LEVELS)[number];
+
+function arg(name: string): string | undefined {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+}
+const levels = (arg("levels")?.split(",") ?? [...LEVELS]) as Level[];
+const datasets = arg("datasets")?.split(",") ?? ["synthetic", "real"];
+const useOcr = !process.argv.includes("--no-ocr");
+/** Rebuild summaries and docs/eval-results.md from the rows in eval/out/report.json without comparing again. */
+const fromReport = process.argv.includes("--from-report");
+
+const t0 = Date.now();
+function log(msg: string) {
+  const s = ((Date.now() - t0) / 1000).toFixed(0).padStart(5);
+  console.log(`[${s}s] ${msg}`);
+}
+
+// ---------------------------------------------------------------- compression levels
+async function jpegLongEdge(buf: Buffer, longEdge: number, quality: number): Promise<Buffer> {
+  return sharp(buf, { ignoreIcc: true })
+    .resize({ width: longEdge, height: longEdge, fit: "inside", withoutEnlargement: true })
+    .jpeg({ quality })
+    .toBuffer();
+}
+
+async function applyLevel(file: string, level: Level): Promise<Buffer> {
+  const raw = readFileSync(file);
+  switch (level) {
+    case "delivered":
+      return raw;
+    case "whatsapp":
+      return jpegLongEdge(raw, 1600, 65);
+    case "telegram":
+      return jpegLongEdge(raw, 1280, 80);
+    case "double":
+      return jpegLongEdge(await jpegLongEdge(raw, 1600, 65), 1280, 80);
+  }
+}
+
+// ---------------------------------------------------------------- datasets
+type Item = {
+  id: string;
+  file: string;
+  kind: "original" | "copyA" | "copyB";
+  /** Id of the original screen this image shows (itself for originals). */
+  src: string;
+  /** Synthetic: post id. Real: set name (twitter | whatsapp). */
+  group: string;
+  transform?: string | null;
+};
+
+type PairKind = "copyA" | "copyB" | "sibling" | "samePost" | "wrongOriginal" | "unrelated";
+const POSITIVE: PairKind[] = ["copyA", "copyB", "sibling"];
+
+function syntheticItems(): Item[] {
+  const labels = JSON.parse(readFileSync("eval/synthetic/labels.json", "utf8")) as {
+    images: Array<{ id: string; file: string; kind: Item["kind"]; post: string; source: string | null; transform: string | null }>;
+  };
+  return labels.images.map((l) => ({
+    id: l.id,
+    file: join("eval/synthetic", l.file),
+    kind: l.kind,
+    src: l.source ?? l.id,
+    group: l.post,
+    transform: l.transform,
+  }));
+}
+
+function realItems(): Item[] {
+  const ROOT = "eval/private";
+  if (!existsSync(ROOT)) return [];
+  const list = (d: string) =>
+    existsSync(join(ROOT, d)) ? readdirSync(join(ROOT, d)).filter((f) => /\.(jpe?g|png)$/i.test(f)).sort().map((f) => join(ROOT, d, f)) : [];
+  const items: Item[] = [];
+  const sets = [
+    ["twitter", "derived"],
+    ["whatsapp", "whatsapp_derived"],
+  ] as const;
+  for (const [set] of sets) {
+    for (const f of list(set)) {
+      const pre = basename(f).slice(0, 8);
+      items.push({ id: pre, file: f, kind: "original", src: pre, group: set });
+    }
+  }
+  for (const [set, dir] of sets) {
+    const csv = join(ROOT, dir, "copies.csv");
+    if (!existsSync(csv)) continue;
+    const files = list(dir);
+    for (const line of readFileSync(csv, "utf8").trim().split("\n").slice(1)) {
+      const [copy, source, transform] = line.trim().split(",");
+      const file = files.find((f) => basename(f).startsWith(copy + "."));
+      const orig = items.find((it) => it.group === set && it.kind === "original" && basename(it.file).startsWith(source!));
+      if (!file || !orig) continue;
+      // Refer to copies only by source file prefix + transform name.
+      items.push({ id: `${orig.id}~${transform}`, file, kind: "copyA", src: orig.id, group: set, transform });
+    }
+  }
+  return items;
+}
+
+function pairKind(a: Item, b: Item): PairKind {
+  if (a.src === b.src) {
+    if (a.kind === "original") return b.kind as "copyA" | "copyB";
+    if (b.kind === "original") return a.kind as "copyA" | "copyB";
+    return "sibling";
+  }
+  if (a.group === b.group) return a.kind === "original" && b.kind === "original" ? "samePost" : "wrongOriginal";
+  return "unrelated";
+}
+
+function subKind(ds: string, a: Item, b: Item, k: PairKind): string {
+  if (ds === "real") {
+    if (k === "samePost") return a.group === "twitter" ? "honest twitter" : "honest whatsapp";
+    if (k === "unrelated") return a.kind === "original" && b.kind === "original" ? "honest cross-device" : "copy vs other device";
+    if (k === "wrongOriginal") return a.kind === "original" || b.kind === "original" ? "copy vs wrong original" : "copy vs copy of other original";
+    return k;
+  }
+  if (k === "wrongOriginal") return a.kind === "original" || b.kind === "original" ? "copy vs other viewer's original" : "copy vs other viewer's copy";
+  return k;
+}
+
+// ---------------------------------------------------------------- fingerprint cache
+type CacheEntry = { key: string; fp: Fingerprint };
+type CacheFile = { engine: string; entries: Record<string, CacheEntry> };
+const ENGINE_KEY = JSON.stringify({ v: 1, orb: DEFAULT_CONFIG.orbFeatures, clock: [DEFAULT_CONFIG.clockCropTop, DEFAULT_CONFIG.clockCropLeft, DEFAULT_CONFIG.clockUpscale, DEFAULT_CONFIG.clockBorder] });
+
+class FpStore {
+  private path: string;
+  private data: CacheFile;
+  private dirty = false;
+  constructor(ds: string, level: Level) {
+    this.path = join(CACHE, `${ds}-${level}.json`);
+    let d: CacheFile | null = null;
+    if (existsSync(this.path)) {
+      try {
+        d = JSON.parse(readFileSync(this.path, "utf8"));
+      } catch {
+        d = null;
+      }
+    }
+    this.data = d && d.engine === ENGINE_KEY ? d : { engine: ENGINE_KEY, entries: {} };
+  }
+  static fileKey(file: string) {
+    const st = statSync(file);
+    return `${st.size}:${Math.round(st.mtimeMs)}`;
+  }
+  get(id: string, file: string): Fingerprint | undefined {
+    const e = this.data.entries[id];
+    return e && e.key === FpStore.fileKey(file) ? e.fp : undefined;
+  }
+  set(id: string, file: string, fp: Fingerprint) {
+    this.data.entries[id] = { key: FpStore.fileKey(file), fp };
+    this.dirty = true;
+  }
+  markDirty() {
+    this.dirty = true;
+  }
+  save() {
+    if (!this.dirty) return;
+    mkdirSync(CACHE, { recursive: true });
+    writeFileSync(this.path, JSON.stringify(this.data));
+    this.dirty = false;
+  }
+}
+
+// ---------------------------------------------------------------- deterministic sampling
+function mulberry32(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------------------------------------------------------------- evaluation
+type Row = {
+  a: string;
+  b: string;
+  kind: PairKind;
+  sub: string;
+  expectDup: boolean;
+  outcome: CompareResult["outcome"];
+  flags: string[];
+  h: number;
+  c: number;
+  s: number;
+  clockA?: string | null;
+  clockB?: string | null;
+  clockEq: boolean;
+  ocr: boolean;
+  /** Decision with minStripSpread = 0 (spread rule disabled). */
+  ns: { outcome: CompareResult["outcome"]; flags: string[] };
+};
+
+type LevelResult = { level: Level; mode: string; pairs: number; seconds: number; msPerCompare: number; rows: Row[] };
+
+const featureFlags = new Set(["content-match", "hash+content", "content+clock"]);
+
+async function evalLevel(ds: string, items: Item[], level: Level, reader?: TesseractClockReader): Promise<LevelResult> {
+  const start = Date.now();
+  const store = new FpStore(ds, level);
+  const fps = new Map<string, Fingerprint>();
+  let computed = 0;
+  for (const it of items) {
+    let fp = store.get(it.id, it.file);
+    if (!fp) {
+      fp = fingerprint(await loadImageFile(await applyLevel(it.file, level)));
+      store.set(it.id, it.file, fp);
+      computed++;
+    }
+    fps.set(it.id, fp);
+  }
+  store.save();
+  log(`${ds}/${level}: ${items.length} fingerprints (${computed} computed, ${items.length - computed} cached)`);
+
+  const imgCache = new Map<string, ImageDataLike>();
+  const image = async (it: Item) => {
+    let img = imgCache.get(it.id);
+    if (!img) {
+      img = await loadImageFile(await applyLevel(it.file, level));
+      imgCache.set(it.id, img);
+    }
+    return img;
+  };
+  const readClock = async (it: Item) => {
+    const fp = fps.get(it.id)!;
+    if (fp.clock === undefined && reader) {
+      try {
+        fp.clock = (await reader.readClock(await image(it))) ?? null;
+      } catch {
+        fp.clock = null;
+      }
+      store.markDirty();
+    }
+  };
+
+  // pair list
+  const all: Array<[Item, Item]> = [];
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) all.push([items[i]!, items[j]!]);
+  let pairs = all;
+  let mode = "all pairs";
+  const rows: Row[] = [];
+  let compareMs = 0;
+  let nCompared = 0;
+
+  async function run(a: Item, b: Item) {
+    const fa = fps.get(a.id)!;
+    const fb = fps.get(b.id)!;
+    const t = performance.now();
+    let r = compare(fa, fb);
+    let ocr = false;
+    if (r.needsClock && reader) {
+      ocr = true;
+      r = await compareFingerprintsWithClock(fa, fb, { a: await image(a), b: await image(b) }, { clockReader: reader });
+      store.markDirty();
+    }
+    const m = r.metrics;
+    const nsCfg = { minStripSpread: 0 };
+    let ns = decide({ hashDistance: m.hashDistance, contentInliers: m.contentInliers, stripSpread: m.stripSpread, clockEq: m.clockEq, clocksKnown: fa.clock !== undefined && fb.clock !== undefined }, nsCfg);
+    if (ns.needsClock && reader) {
+      await readClock(a);
+      await readClock(b);
+      const eq = !!fa.clock && !!fb.clock && fa.clock === fb.clock;
+      ns = decide({ hashDistance: m.hashDistance, contentInliers: m.contentInliers, stripSpread: m.stripSpread, clockEq: eq, clocksKnown: true }, nsCfg);
+    }
+    compareMs += performance.now() - t;
+    nCompared++;
+    const kind = pairKind(a, b);
+    rows.push({
+      a: a.id,
+      b: b.id,
+      kind,
+      sub: subKind(ds, a, b, kind),
+      expectDup: POSITIVE.includes(kind),
+      outcome: r.outcome,
+      flags: r.flags,
+      h: m.hashDistance,
+      c: m.contentInliers,
+      s: m.stripSpread,
+      clockA: fa.clock,
+      clockB: fb.clock,
+      clockEq: m.clockEq,
+      ocr,
+      ns: { outcome: ns.outcome, flags: ns.flags },
+    });
+  }
+
+  // measure on the first 40 pairs, then decide between all pairs and the sampled fallback
+  const probe = Math.min(40, pairs.length);
+  for (let k = 0; k < probe; k++) await run(...pairs[k]!);
+  const estimate = (compareMs / Math.max(1, nCompared)) * pairs.length;
+  if (estimate > BUDGET_MS_PER_LEVEL) {
+    const rand = mulberry32(20261217);
+    const done = new Set(rows.map((r) => `${r.a}|${r.b}`));
+    const labelled = all.filter(([a, b]) => pairKind(a, b) !== "unrelated");
+    const unrelated = all.filter(([a, b]) => pairKind(a, b) === "unrelated");
+    for (let i = unrelated.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [unrelated[i], unrelated[j]] = [unrelated[j]!, unrelated[i]!];
+    }
+    pairs = [...labelled, ...unrelated.slice(0, SAMPLE_UNRELATED)].filter(([a, b]) => !done.has(`${a.id}|${b.id}`));
+    mode = `labelled pairs + ${SAMPLE_UNRELATED} sampled unrelated (seed 20261217); estimate for all pairs was ${(estimate / 60000).toFixed(1)} min`;
+    log(`${ds}/${level}: ${mode}`);
+  } else {
+    pairs = pairs.slice(probe);
+  }
+  let k = 0;
+  for (const [a, b] of pairs) {
+    await run(a, b);
+    if (++k % 500 === 0) {
+      log(`${ds}/${level}: ${k + probe}/${pairs.length + probe} pairs, ${(compareMs / nCompared).toFixed(1)} ms/pair`);
+      store.save();
+    }
+  }
+  store.save();
+  const seconds = (Date.now() - start) / 1000;
+  log(`${ds}/${level}: done ${rows.length} pairs in ${seconds.toFixed(0)} s (${(compareMs / nCompared).toFixed(1)} ms/pair)`);
+  return { level, mode, pairs: rows.length, seconds, msPerCompare: compareMs / nCompared, rows };
+}
+
+// ---------------------------------------------------------------- metrics
+type Frac = { n: number; k: number; ids: string[] };
+const frac = (): Frac => ({ n: 0, k: 0, ids: [] });
+const pct = (f: Frac) => (f.n ? `${f.k}/${f.n} (${((100 * f.k) / f.n).toFixed(1)}%)` : "-");
+
+function summarise(rows: Row[], useNs = false) {
+  const isDup = (r: Row) => (useNs ? r.ns.outcome : r.outcome) !== "not-duplicate";
+  const catchBy: Record<string, Frac> = { copyA: frac(), copyB: frac(), all: frac(), sibling: frac() };
+  const ffBy: Record<string, Frac> = { all: frac() };
+  const label: Record<string, Frac> = { copyA: frac(), copyB: frac() };
+  for (const r of rows) {
+    const d = isDup(r);
+    const id = `${r.a}|${r.b}`;
+    if (r.expectDup) {
+      const g = r.kind === "sibling" ? [catchBy.sibling!] : [catchBy[r.kind]!, catchBy.all!];
+      for (const f of g) {
+        f.n++;
+        if (d) f.k++;
+        else f.ids.push(id);
+      }
+      if (r.kind === "copyA" || r.kind === "copyB") {
+        const want = r.kind === "copyA" ? "same-image" : "same-screen-details";
+        const L = label[r.kind]!;
+        L.n++;
+        if ((useNs ? r.ns.outcome : r.outcome) === want) L.k++;
+        else L.ids.push(`${id}:${useNs ? r.ns.outcome : r.outcome}`);
+      }
+    } else {
+      for (const key of [r.kind, r.sub, "all"]) {
+        const f = (ffBy[key] ??= frac());
+        f.n++;
+        if (d) {
+          f.k++;
+          f.ids.push(id);
+        }
+      }
+    }
+  }
+  return { catch: catchBy, falseFlags: ffBy, labelAccuracy: label };
+}
+
+function spreadStats(rows: Row[]) {
+  // copies that the feature rules flag when the spread rule is disabled
+  const featureCaught = rows.filter((r) => r.expectDup && r.kind !== "sibling" && r.ns.flags.some((f) => featureFlags.has(f)));
+  const honestHighC = rows.filter((r) => !r.expectDup && r.c >= DEFAULT_CONFIG.hashContentInliers);
+  const minCopy = featureCaught.reduce((m, r) => Math.min(m, r.s), Infinity);
+  const maxHonest = honestHighC.reduce((m, r) => Math.max(m, r.s), -Infinity);
+  const stripHist = (rs: Row[]) => {
+    const h: number[] = Array(DEFAULT_CONFIG.strips + 1).fill(0);
+    for (const r of rs) h[r.s]!++;
+    return h;
+  };
+  const prevented = rows.filter((r) => !r.expectDup && r.outcome === "not-duplicate" && r.ns.outcome !== "not-duplicate").map((r) => `${r.a}|${r.b} (c=${r.c}, s=${r.s})`);
+  const cost = rows.filter((r) => r.expectDup && r.outcome === "not-duplicate" && r.ns.outcome !== "not-duplicate").map((r) => `${r.a}|${r.b} (c=${r.c}, s=${r.s})`);
+  return {
+    featureCaughtCopies: featureCaught.length,
+    minStripsCaughtCopies: Number.isFinite(minCopy) ? minCopy : null,
+    honestPairsCge170: honestHighC.length,
+    maxStripsHonestCge170: Number.isFinite(maxHonest) ? maxHonest : null,
+    stripHistogramCaughtCopies: stripHist(featureCaught),
+    stripHistogramHonestCge170: stripHist(honestHighC),
+    falseFlagsPreventedBySpread: prevented,
+    catchesLostToSpread: cost,
+  };
+}
+
+function clockStats(rows: Row[]) {
+  return {
+    /** Pairs where the clock tie-breaker is consulted: spread ok and clockContentInliers <= c < contentMatch. */
+    inClockBand: rows.filter((r) => r.s >= DEFAULT_CONFIG.minStripSpread && r.c >= DEFAULT_CONFIG.clockContentInliers && r.c < DEFAULT_CONFIG.contentMatch).length,
+    /** OCR calls made in this run (0 when the clocks were already cached). */
+    ocrInvoked: rows.filter((r) => r.ocr).length,
+    contentClockFlag: rows.filter((r) => r.flags.includes("content+clock")).length,
+    decidedByClock: rows.filter((r) => r.flags.length === 1 && r.flags[0] === "content+clock").length,
+    decidedByClockOnHonest: rows.filter((r) => !r.expectDup && r.flags.length === 1 && r.flags[0] === "content+clock").map((r) => `${r.a}|${r.b}`),
+  };
+}
+
+// ---------------------------------------------------------------- markdown
+function mdDataset(ds: string, items: Item[], results: LevelResult[], summaries: Record<string, ReturnType<typeof analyse>>) {
+  const L: string[] = [];
+  const kinds = [...new Set(results.flatMap((r) => r.rows.filter((x) => !x.expectDup).map((x) => x.sub)))];
+  L.push(`## ${ds === "synthetic" ? "Synthetic dataset (eval/synthetic, 100 fake screenshots)" : "Real screenshots (eval/private, not committed)"}`);
+  L.push("");
+  const cnt = (k: string) => items.filter((i) => i.kind === k).length;
+  L.push(`Images: ${cnt("original")} originals, ${cnt("copyA")} copyA, ${cnt("copyB")} copyB. Pairs per level: ${results.map((r) => `${r.level} ${r.pairs} (${r.mode}, ${r.msPerCompare.toFixed(0)} ms/compare)`).join("; ")}.`);
+  L.push("");
+  L.push("### Catch rate and false flags (current engine, spread rule on)");
+  L.push("");
+  L.push(`| Level | copyA caught | copyB caught | all copies | sibling copies | ${kinds.map((k) => `false flags: ${k}`).join(" | ")} | all honest |`);
+  L.push(`|---|---|---|---|---|${kinds.map(() => "---|").join("")}---|`);
+  for (const r of results) {
+    const s = summaries[r.level]!.withSpread;
+    L.push(`| ${r.level} | ${pct(s.catch.copyA!)} | ${pct(s.catch.copyB!)} | ${pct(s.catch.all!)} | ${pct(s.catch.sibling!)} | ${kinds.map((k) => pct(s.falseFlags[k] ?? frac())).join(" | ")} | ${pct(s.falseFlags.all!)} |`);
+  }
+  L.push("");
+  L.push("### Outcome label accuracy and clock tie-breaker");
+  L.push("");
+  L.push("| Level | copyA -> same-image | copyB -> same-screen-details | pairs in clock band (spread ok, 190 <= c < 220) | content+clock flags | flags decided by clock only |");
+  L.push("|---|---|---|---|---|---|");
+  for (const r of results) {
+    const s = summaries[r.level]!;
+    L.push(`| ${r.level} | ${pct(s.withSpread.labelAccuracy.copyA!)} | ${pct(s.withSpread.labelAccuracy.copyB!)} | ${s.clock.inClockBand} | ${s.clock.contentClockFlag} | ${s.clock.decidedByClock} |`);
+  }
+  L.push("");
+  L.push("### Spread rule validation");
+  L.push("");
+  L.push("Strips = how many of the 10 content-band strips of image A contain a RANSAC inlier. \"Feature-caught copies\" = copies flagged by a feature rule (content-match, hash+content, content+clock) when the spread rule is disabled.");
+  L.push("");
+  L.push("| Level | min strips, feature-caught copies | max strips, honest pairs with c >= 170 | honest pairs with c >= 170 | copies caught without spread rule | false flags without spread rule | false flags prevented | catches lost |");
+  L.push("|---|---|---|---|---|---|---|---|");
+  for (const r of results) {
+    const s = summaries[r.level]!;
+    L.push(`| ${r.level} | ${s.spread.minStripsCaughtCopies ?? "-"} (n=${s.spread.featureCaughtCopies}) | ${s.spread.maxStripsHonestCge170 ?? "-"} | ${s.spread.honestPairsCge170} | ${pct(s.noSpread.catch.all!)} | ${pct(s.noSpread.falseFlags.all!)} | ${s.spread.falseFlagsPreventedBySpread.length} | ${s.spread.catchesLostToSpread.length} |`);
+  }
+  L.push("");
+  L.push("### Missed and false-flagged pairs");
+  L.push("");
+  let any = false;
+  for (const r of results) {
+    const s = summaries[r.level]!;
+    const missed = s.withSpread.catch.all!.ids;
+    const missedSib = s.withSpread.catch.sibling!.ids;
+    const ff = s.withSpread.falseFlags.all!.ids;
+    const wrongLabel = [...s.withSpread.labelAccuracy.copyA!.ids, ...s.withSpread.labelAccuracy.copyB!.ids].filter((x) => !x.endsWith("not-duplicate"));
+    const prevented = s.spread.falseFlagsPreventedBySpread;
+    const lost = s.spread.catchesLostToSpread;
+    const parts: string[] = [];
+    if (missed.length) parts.push(`missed copies: ${missed.join(", ")}`);
+    if (missedSib.length) parts.push(`missed sibling copies: ${missedSib.join(", ")}`);
+    if (ff.length) parts.push(`false flags: ${ff.join(", ")}`);
+    if (wrongLabel.length) parts.push(`caught with the other label: ${wrongLabel.join(", ")}`);
+    if (prevented.length) parts.push(`false flags prevented by the spread rule: ${prevented.join(", ")}`);
+    if (lost.length) parts.push(`catches lost to the spread rule: ${lost.join(", ")}`);
+    if (parts.length) {
+      any = true;
+      L.push(`- **${r.level}**: ${parts.join("; ")}`);
+    }
+  }
+  if (!any) L.push("None at any level.");
+  L.push("");
+  return L.join("\n");
+}
+
+function analyse(rows: Row[]) {
+  return { withSpread: summarise(rows), noSpread: summarise(rows, true), spread: spreadStats(rows), clock: clockStats(rows) };
+}
+
+// ---------------------------------------------------------------- main
+let previous: { datasets: Record<string, { levels: Record<string, Omit<LevelResult, "level" | "rows"> & { rows: Row[] }> }> } | null = null;
+function loadLevel(ds: string, level: Level): LevelResult {
+  previous ??= JSON.parse(readFileSync(join(OUT, "report.json"), "utf8"));
+  const l = previous!.datasets[ds]?.levels[level];
+  if (!l) throw new Error(`no ${ds}/${level} rows in ${join(OUT, "report.json")}`);
+  return { level, mode: l.mode, pairs: l.pairs, seconds: l.seconds, msPerCompare: l.msPerCompare, rows: l.rows };
+}
+
+async function main() {
+  await init();
+  mkdirSync(OUT, { recursive: true });
+  const reader = useOcr && !fromReport ? new TesseractClockReader({ cachePath: join(OUT, "tesseract") }) : undefined;
+  const report: Record<string, unknown> = {
+    generatedAt: new Date().toISOString(),
+    engineConfig: DEFAULT_CONFIG,
+    ocr: useOcr,
+    levels: { delivered: "files as delivered", whatsapp: "long edge max 1600, JPEG q65", telegram: "long edge max 1280, JPEG q80", double: "whatsapp then telegram" },
+    datasets: {},
+  };
+  const md: string[] = [];
+  for (const ds of datasets) {
+    const items = ds === "synthetic" ? syntheticItems() : realItems();
+    if (!items.length) {
+      log(`${ds}: no images, skipped`);
+      continue;
+    }
+    const results: LevelResult[] = [];
+    const summaries: Record<string, ReturnType<typeof analyse>> = {};
+    for (const level of levels) {
+      const r = fromReport ? loadLevel(ds, level) : await evalLevel(ds, items, level, reader);
+      results.push(r);
+      summaries[level] = analyse(r.rows);
+      const s = summaries[level]!.withSpread;
+      log(`${ds}/${level}: caught ${pct(s.catch.all!)} (A ${pct(s.catch.copyA!)}, B ${pct(s.catch.copyB!)}), false flags ${pct(s.falseFlags.all!)}`);
+    }
+    (report.datasets as Record<string, unknown>)[ds] = {
+      images: items.map((i) => ({ id: i.id, kind: i.kind, src: i.src, group: i.group, transform: i.transform ?? null })),
+      levels: Object.fromEntries(results.map((r) => [r.level, { mode: r.mode, pairs: r.pairs, seconds: r.seconds, msPerCompare: r.msPerCompare, summary: summaries[r.level], rows: r.rows }])),
+    };
+    md.push(mdDataset(ds, items, results, summaries));
+  }
+  await reader?.terminate();
+  writeFileSync(join(OUT, "report.json"), JSON.stringify(report));
+  log(`wrote ${join(OUT, "report.json")}`);
+
+  if (levels.length === LEVELS.length && datasets.includes("synthetic") && datasets.includes("real")) {
+    const old = existsSync(DOC) ? readFileSync(DOC, "utf8") : "";
+    const manual = old.includes(MANUAL_MARK) ? old.slice(old.indexOf(MANUAL_MARK) + MANUAL_MARK.length) : "\n";
+    const head = [
+      "# ProofDesk evaluation results",
+      "",
+      `Generated by \`npm run eval:all\` (scripts/eval.ts) on ${new Date().toISOString().slice(0, 10)} with the shipping engine (src/engine, opencv.js), clock OCR ${useOcr ? "enabled (lazy)" : "disabled"}.`,
+      "Levels are applied with sharp to every image of the comparison: delivered = files as they are; whatsapp = long edge max 1600, JPEG q65; telegram = long edge max 1280, JPEG q80; double = whatsapp then telegram.",
+      "Pair ids are `A|B`; image A is the earlier image (originals come before copies). Synthetic ids are from eval/synthetic/labels.json; real images are referred to only by their file prefix (copies as `prefix~transform`).",
+      "",
+      "Pair kinds: copyA / copyB = a copy vs its own original; sibling = two copies of the same original; samePost / honest twitter / honest whatsapp = two different originals in the same post (synthetic) or set (real); wrongOriginal = a copy vs another original (or its copy) of the same post/set; unrelated = different post (synthetic) or other device (real).",
+      "",
+    ].join("\n");
+    writeFileSync(DOC, head + "\n" + md.join("\n") + "\n" + MANUAL_MARK + manual);
+    log(`wrote ${DOC}`);
+  } else {
+    log(`partial run (levels/datasets filtered): ${DOC} not rewritten`);
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

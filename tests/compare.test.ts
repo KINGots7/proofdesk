@@ -106,27 +106,27 @@ describe("compare", () => {
 describe("decision rule", () => {
   const base = { hashDistance: 30, contentInliers: 0, stripSpread: 0, clockEq: false, clocksKnown: true };
   it("hash flag ignores the spread rule", () => {
-    expect(decide({ ...base, hashDistance: 4 })).toMatchObject({ outcome: "same-image", flags: ["hash"] });
-    expect(decide({ ...base, hashDistance: 5 }).outcome).toBe("not-duplicate");
+    expect(decide({ ...base, hashDistance: 3 })).toMatchObject({ outcome: "same-image", flags: ["hash"] });
+    expect(decide({ ...base, hashDistance: 4 }).outcome).toBe("not-duplicate");
   });
-  it("feature flags need spread >= 5", () => {
-    expect(decide({ ...base, contentInliers: 400, stripSpread: 4 }).outcome).toBe("not-duplicate");
-    expect(decide({ ...base, contentInliers: 220, stripSpread: 5 })).toMatchObject({ outcome: "same-screen-details", flags: ["content-match"] });
+  it("feature flags need spread >= 6", () => {
+    expect(decide({ ...base, contentInliers: 400, stripSpread: 5 }).outcome).toBe("not-duplicate");
+    expect(decide({ ...base, contentInliers: 220, stripSpread: 6 })).toMatchObject({ outcome: "same-screen-details", flags: ["content-match"] });
     expect(decide({ ...base, contentInliers: 219, stripSpread: 10 }).outcome).toBe("not-duplicate");
   });
   it("content-match with hash <= 8 is same-image", () => {
     expect(decide({ ...base, hashDistance: 8, contentInliers: 220, stripSpread: 6 }).outcome).toBe("same-image");
   });
   it("hash+content", () => {
-    expect(decide({ ...base, hashDistance: 8, contentInliers: 170, stripSpread: 5 })).toMatchObject({ outcome: "same-screen-details", flags: ["hash+content"] });
-    expect(decide({ ...base, hashDistance: 9, contentInliers: 170, stripSpread: 5 }).outcome).toBe("not-duplicate");
+    expect(decide({ ...base, hashDistance: 8, contentInliers: 170, stripSpread: 6 })).toMatchObject({ outcome: "same-screen-details", flags: ["hash+content"] });
+    expect(decide({ ...base, hashDistance: 9, contentInliers: 170, stripSpread: 6 }).outcome).toBe("not-duplicate");
   });
   it("clock tie-breaker and lazy OCR signal", () => {
-    expect(decide({ ...base, contentInliers: 190, stripSpread: 5, clockEq: true }).flags).toEqual(["content+clock"]);
-    expect(decide({ ...base, contentInliers: 190, stripSpread: 5, clockEq: false }).outcome).toBe("not-duplicate");
-    expect(decide({ ...base, contentInliers: 200, stripSpread: 5, clocksKnown: false }).needsClock).toBe(true);
-    expect(decide({ ...base, contentInliers: 220, stripSpread: 5, clocksKnown: false }).needsClock).toBe(false);
-    expect(decide({ ...base, contentInliers: 200, stripSpread: 4, clocksKnown: false }).needsClock).toBe(false);
+    expect(decide({ ...base, contentInliers: 190, stripSpread: 6, clockEq: true }).flags).toEqual(["content+clock"]);
+    expect(decide({ ...base, contentInliers: 190, stripSpread: 6, clockEq: false }).outcome).toBe("not-duplicate");
+    expect(decide({ ...base, contentInliers: 200, stripSpread: 6, clocksKnown: false }).needsClock).toBe(true);
+    expect(decide({ ...base, contentInliers: 220, stripSpread: 6, clocksKnown: false }).needsClock).toBe(false);
+    expect(decide({ ...base, contentInliers: 200, stripSpread: 5, clocksKnown: false }).needsClock).toBe(false);
     expect(decide({ ...base, contentInliers: 189, stripSpread: 9, clocksKnown: false }).needsClock).toBe(false);
   });
 });

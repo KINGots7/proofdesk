@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- ProofDesk synthetic proof screenshot. All names, handles and text are fake demo data. -->
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden}
+body{font-family:__FONT__;background:__BG__;color:__FG__;-webkit-font-smoothing:antialiased;position:relative}
+.sb{height:__SBH__px;display:flex;align-items:center;justify-content:space-between;padding:0 __SBPAD__px;font-size:__SBF__px;font-weight:600;position:relative;background:__BG__;z-index:3}
+.sb .l{display:flex;align-items:center;gap:7px}
+.sb .r{display:flex;align-items:center;gap:7px}
+.island{position:absolute;left:50%;top:11px;transform:translateX(-50%);width:125px;height:36px;background:#000;border-radius:20px}
+.noti{display:inline-flex;gap:5px;align-items:center}
+.noti span{width:13px;height:13px;border-radius:4px;display:inline-block}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
+.bars i{width:3.5px;background:currentColor;display:block;border-radius:1px}
+.bars i.off{opacity:.3}
+.carrier{font-weight:600;font-size:12px}
+.batt{display:inline-flex;align-items:center;gap:4px}
+.baticon{width:27px;height:13px;border:1.5px solid currentColor;border-radius:4px;position:relative;opacity:.95;padding:1.5px}
+.baticon b{display:block;height:100%;background:currentColor;border-radius:2px}
+.baticon:after{content:"";position:absolute;right:-4px;top:3.5px;width:2px;height:5px;background:currentColor;border-radius:0 1px 1px 0;opacity:.5}
+.top{position:relative;z-index:2;background:__BG__}
+.appbar{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid __LINE__}
+.appbar .viewer{display:flex;align-items:center;gap:8px;font-size:14px;color:__MUT__}
+.vav{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px}
+.logo{font-size:20px;font-weight:800;letter-spacing:.5px}
+.tabs{display:flex;border-bottom:1px solid __LINE__;font-size:15px;font-weight:600}
+.tabs div{flex:1;text-align:center;padding:14px 0;color:__MUT__}
+.tabs div.on{color:__FG__;border-bottom:3px solid #1d9bf0}
+.scroller{position:absolute;left:0;right:0;top:__SCROLLTOP__px;bottom:0;overflow:hidden;z-index:1}
+.inner{transform:translateY(-__SCROLL__px)}
+.filler{padding:12px 16px;display:flex;gap:11px;border-bottom:1px solid __LINE__}
+.post{padding:14px 16px 6px;display:flex;gap:11px}
+.av{width:44px;height:44px;border-radius:50%;flex:none}
+.body{flex:1;min-width:0}
+.name{font-weight:700;font-size:16px}
+.handle{color:__MUT__;font-size:15px}
+.text{font-size:17px;line-height:1.35;margin-top:4px;white-space:pre-wrap}
+.media{margin-top:11px;border-radius:16px;height:__MEDIAH__px;border:1px solid __LINE__;overflow:hidden;position:relative}
+.time{color:__MUT__;font-size:15px;margin-top:12px}
+.time b{color:__FG__;font-weight:600}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;padding:12px 0;border-top:1px solid __LINE__;border-bottom:1px solid __LINE__;font-size:14px;color:__MUT__}
+.stats b{color:__FG__}
+.actions{display:flex;justify-content:space-around;padding:12px 0;color:__MUT__;font-size:18px;border-bottom:1px solid __LINE__}
+.reply{display:flex;gap:11px;padding:12px 16px;border-bottom:1px solid __LINE__}
+.reply .av{width:36px;height:36px}
+.rtext{font-size:15px;line-height:1.35;margin-top:3px}
+.nav{position:absolute;bottom:0;left:0;right:0;height:__NAVH__px;border-top:1px solid __LINE__;display:flex;justify-content:space-around;align-items:flex-start;padding-top:14px;background:__BG__;z-index:3}
+.nav span{font-size:22px;color:__MUT__;position:relative}
+.nav .badge{position:absolute;top:-6px;left:12px;min-width:18px;height:18px;border-radius:9px;background:#1d9bf0;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:135px;height:5px;border-radius:3px;background:__FG__;opacity:.9;z-index:4}
+</style></head><body>
+<div class="sb">
+  <div class="l"><span class="clock">__CLOCK__</span><span class="noti">__NOTI__</span></div>
+  __ISLAND__
+  <div class="r">__CARRIER____SIGNAL____WIFI____BATT__</div>
+</div>
+<div class="top">
+<div class="appbar"><div class="viewer"><span class="vav" style="background:__VCOLOR__">__VINITIAL__</span><span>@__VIEWER__</span></div><div class="logo">FAKEX</div><div style="width:30px"></div></div>
+<div class="tabs"><div class="on">For you</div><div>Following</div></div>
+</div>
+<div class="scroller"><div class="inner">
+__FILLER__
+<div class="post"><span class="av" style="background:__AVCOLOR__"></span><div class="body">
+  <div><span class="name">__NAME__</span> <span class="handle">@__HANDLE__ · __AGO__</span></div>
+  <div class="text">__TEXT__</div>
+  __MEDIA__
+  <div class="time">__POSTTIME__ · __DATE__ · <b>__VIEWS__</b> Views</div>
+  <div class="stats"><span><b>__REPOSTS__</b> Reposts</span><span><b>__QUOTES__</b> Quotes</span><span><b>__LIKES__</b> Likes</span><span><b>__BKM__</b> Bookmarks</span></div>
+  <div class="actions"><span>💬</span><span>🔁</span><span>♡</span><span>🔖</span><span>⇪</span></div>
+</div></div>
+__REPLIES__
+</div></div>
+<div class="nav"><span>⌂</span><span>⌕</span><span>✦</span><span>♡__BADGE__</span><span>✉</span></div>
+__HOME__
+</body></html>

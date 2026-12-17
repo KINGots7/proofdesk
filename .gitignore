@@ -23,3 +23,7 @@ eval/out/
 *.log
 !docs/*.log
 coverage/
+
+# python
+__pycache__/
+*.pyc
