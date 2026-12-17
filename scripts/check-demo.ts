@@ -11,12 +11,13 @@ import { TesseractClockReader } from "../src/engine/clock-tesseract";
 import { loadImageFile } from "../src/engine/node";
 import { DEFAULT_CONFIG } from "../src/engine/config";
 import type { Submission } from "../src/data/types";
+import { unpackFingerprints } from "../src/data/fingerprint-pack";
 
 const labels = JSON.parse(readFileSync("eval/synthetic/labels.json", "utf8")) as { images: Array<{ id: string; file: string; source: string | null }> };
 const byId = new Map(labels.images.map((l) => [l.id, l]));
 const root = (id: string) => byId.get(id)?.source ?? id;
 const demo = JSON.parse(readFileSync("public/demo/demo.json", "utf8")) as { submissions: Submission[] };
-const fps = JSON.parse(readFileSync("public/demo/fingerprints.json", "utf8")) as Record<string, Fingerprint>;
+const fps: Record<string, Fingerprint> = unpackFingerprints(readFileSync("public/demo/fingerprints.bin"));
 
 async function main() {
   await init();

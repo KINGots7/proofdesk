@@ -5,11 +5,19 @@ import type { Fingerprint, ImageDataLike } from "@/engine/types";
 import type { Checker } from "@/data/logic";
 import type { Store } from "@/data/store";
 import type { MatchRef, Submission } from "@/data/types";
+import { unpackFingerprints } from "@/data/fingerprint-pack";
 import { compareWithClock } from "./ocr";
 
+/** Demo fingerprints (compact pack, ~5 MB), fetched only when a new proof is checked against the demo campaign. */
 let demoFps: Promise<Record<string, Fingerprint>> | null = null;
 function demoFingerprints() {
-  demoFps ??= fetch("/demo/fingerprints.json").then((r) => r.json());
+  demoFps ??= fetch("/demo/fingerprints.bin")
+    .then((r) => {
+      if (!r.ok) throw new Error(`Could not load the demo fingerprints (${r.status})`);
+      return r.arrayBuffer();
+    })
+    .then(unpackFingerprints)
+    .catch((e) => { demoFps = null; throw e; });
   return demoFps;
 }
 

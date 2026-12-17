@@ -5,7 +5,9 @@
  * duplicate check for every submission against all earlier ones with the shipping engine (same rules as the
  * eval, including lazy clock OCR + clock-mismatch veto). Writes:
  *   public/demo/demo.json          campaign + submissions + flagged matches (loads fast)
- *   public/demo/fingerprints.json  fingerprints, loaded only when someone uploads a new proof to the demo
+ *   public/demo/fingerprints.bin   compact fingerprint pack (src/data/fingerprint-pack.ts), loaded only when someone
+ *                                  uploads a new proof to the demo
+ * Check the pack with: npx tsx scripts/verify-demo-pack.ts <fingerprints.json> (pass --json to also write one)
  * Fingerprints are reused from eval/out/cache/synthetic-delivered.json when present (pairs that cannot be
  * flagged are skipped using eval/out/report.json; the milestone-2 rules only remove flags).
  */
@@ -14,6 +16,7 @@ import { join } from "node:path";
 import { compare, compareFingerprintsWithClock, fingerprint, init, type CompareResult, type Fingerprint } from "../src/engine/index";
 import { TesseractClockReader } from "../src/engine/clock-tesseract";
 import { loadImageFile } from "../src/engine/node";
+import { packFingerprints } from "../src/data/fingerprint-pack";
 import type { Campaign, Submission } from "../src/data/types";
 
 const SRC = "eval/synthetic";
@@ -109,7 +112,14 @@ async function main() {
     demo: true,
   };
   writeFileSync(join(OUT, "demo.json"), JSON.stringify({ campaign, submissions: subs }));
-  writeFileSync(join(OUT, "fingerprints.json"), JSON.stringify(fps));
+  const pack = packFingerprints(fps);
+  writeFileSync(join(OUT, "fingerprints.bin"), pack);
+  // Full JSON (with off-band keypoints) only on request, outside public/: input for scripts/verify-demo-pack.ts
+  if (process.argv.includes("--json")) {
+    mkdirSync("eval/out", { recursive: true });
+    writeFileSync("eval/out/demo-fingerprints.json", JSON.stringify(fps));
+  }
+  console.log(`fingerprint pack: ${pack.length} bytes (${join(OUT, "fingerprints.bin")})`);
   const flagged = subs.filter((s) => s.status === "flagged").length;
   console.log(`demo: ${subs.length} submissions, ${compared} pairs compared, ${flagged} flagged`);
 }

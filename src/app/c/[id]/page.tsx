@@ -7,6 +7,7 @@ import { STATUS_LABEL, useImageUrl } from "@/components/hooks";
 import { browserStore } from "@/data/idb";
 import { allowedActions, matchesFor, review, submitProof, type ReviewAction } from "@/data/logic";
 import type { Campaign, Submission } from "@/data/types";
+import { csvFileName, parseMappingCsv, planBatch, submissionsCsv, type BatchPlanItem } from "@/data/csv";
 import { engineChecker, ensureDemo } from "@/lib/check";
 import { ImageWithOverlay, OutcomeBadge, SignalsTable, fmtTime } from "../../review/ReviewClient";
 
@@ -85,6 +86,80 @@ function Detail({ s, all, onChange }: { s: Submission; all: Submission[]; onChan
   );
 }
 
+function downloadCsv(c: Campaign, subs: Submission[]) {
+  const blob = new Blob([submissionsCsv(subs)], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = csvFileName(c.name);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Batch upload: screenshots + optional CSV (filename,name,handle,proof_link), preview, then import. */
+function BatchPanel({ busy, onImport, onClose }: { busy: boolean; onImport: (files: File[], plan: BatchPlanItem[]) => void; onClose: () => void }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [csvName, setCsvName] = useState("");
+  const [mapping, setMapping] = useState<ReturnType<typeof parseMappingCsv> | null>(null);
+  const plan = useMemo(() => planBatch(files.map((f) => f.name), mapping?.entries ?? null), [files, mapping]);
+  const unmatched = plan.items.filter((x) => !x.fromCsv);
+  const cell = { padding: "4px 8px", borderBottom: "1px solid #f3f4f6", maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
+  return (
+    <div className="card" style={{ marginBottom: 20 }} data-testid="batch-panel">
+      <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+        <strong>Batch upload</strong>
+        <label className="btn" style={{ fontSize: 13, padding: "6px 12px" }}>
+          Choose screenshots{files.length ? ` (${files.length})` : ""}
+          <input type="file" multiple accept="image/*" style={{ display: "none" }} onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
+        </label>
+        <label className="btn" style={{ fontSize: 13, padding: "6px 12px" }}>
+          {csvName ? `CSV: ${csvName}` : "Optional: contributor CSV"}
+          <input type="file" accept=".csv,text/csv" style={{ display: "none" }} onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            setCsvName(f.name);
+            setMapping(parseMappingCsv(await f.text()));
+          }} />
+        </label>
+        {csvName && <button className="btn" style={{ fontSize: 13, padding: "6px 12px" }} onClick={() => { setCsvName(""); setMapping(null); }}>Remove CSV</button>}
+        <span style={{ flex: 1 }} />
+        <button className="btn primary" style={{ fontSize: 13, padding: "6px 14px" }} disabled={!files.length || busy} onClick={() => onImport(files, plan.items)}>
+          Import {files.length || ""} screenshot{files.length === 1 ? "" : "s"}
+        </button>
+        <button className="btn" style={{ fontSize: 13, padding: "6px 12px" }} onClick={onClose} disabled={busy}>Close</button>
+      </div>
+      <p className="muted" style={{ fontSize: 12, margin: "8px 0 0" }}>
+        CSV columns: filename, name, handle (or x_handle), proof_link. Files not in the CSV get their handle from the file name (&quot;@handle_anything.jpg&quot;).
+      </p>
+      {mapping?.warnings.map((w) => <p key={w} className="error" style={{ fontSize: 13, margin: "6px 0 0" }}>{w}</p>)}
+      {files.length > 0 && (
+        <div style={{ marginTop: 12, maxHeight: 220, overflow: "auto", border: "1px solid var(--line)", borderRadius: 8 }}>
+          <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
+            <thead><tr>{["File", "Name", "X handle", "Proof link", "From"].map((h) => <th key={h} style={{ ...cell, textAlign: "left", color: "var(--muted)", fontSize: 12 }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {plan.items.map((x) => (
+                <tr key={x.fileName} style={{ background: mapping && !x.fromCsv ? "#fffbeb" : undefined }}>
+                  <td style={cell}>{x.fileName}</td><td style={cell}>{x.name}</td><td style={cell}>{x.handle}</td><td style={cell}>{x.proofUrl}</td>
+                  <td style={cell} className="muted">{x.fromCsv ? "CSV" : "file name"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {mapping && files.length > 0 && (
+        <p style={{ fontSize: 13, margin: "8px 0 0" }}>
+          {plan.items.length - unmatched.length} of {plan.items.length} files matched the CSV.
+          {unmatched.length > 0 && <> Not in the CSV: {unmatched.map((x) => x.fileName).join(", ")}.</>}
+          {plan.unusedRows.length > 0 && <span className="muted"> CSV rows without an uploaded file: {plan.unusedRows.join(", ")}.</span>}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { id } = useParams<{ id: string }>();
   const [c, setC] = useState<Campaign | null | undefined>(undefined);
@@ -92,6 +167,8 @@ export default function Dashboard() {
   const [sel, setSel] = useState<string | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [batch, setBatch] = useState("");
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
   const [origin, setOrigin] = useState("");
   const load = useCallback(async () => {
     const store = browserStore();
@@ -108,18 +185,24 @@ export default function Dashboard() {
   if (c === undefined) return <><Nav /><main className="wrap muted">Loading…</main></>;
   if (!c) return <><Nav /><main className="wrap">Campaign not found in this browser.</main></>;
 
-  const onBatch = async (files: FileList | null) => {
-    if (!files?.length) return;
+  const onBatch = async (files: File[], plan: BatchPlanItem[]) => {
     const store = browserStore();
-    let i = 0;
-    for (const f of Array.from(files)) {
-      setBatch(`Checking ${++i} of ${files.length}: ${f.name}`);
-      // Optional handle from the file name: "@handle_anything.jpg" or "handle.jpg"
-      const handle = f.name.replace(/\.[^.]+$/, "").split(/[\s_-]+/)[0] ?? "";
-      await submitProof(store, id, { name: handle, handle, proofUrl: "", image: f, source: "batch" }, engineChecker(store));
-      await load();
+    setBatchBusy(true);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i]!;
+        const p = plan[i]!;
+        setBatch(`Checking ${i + 1} of ${files.length}: ${f.name}`);
+        await submitProof(store, id, { name: p.name, handle: p.handle, proofUrl: p.proofUrl, image: f, source: "batch" }, engineChecker(store));
+        await load();
+      }
+      setBatch(`Done: ${files.length} screenshots checked`);
+      setBatchOpen(false);
+    } catch (e) {
+      setBatch(`Batch upload stopped: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBatchBusy(false);
     }
-    setBatch(`Done: ${files.length} screenshots checked`);
   };
 
   return (
@@ -135,11 +218,12 @@ export default function Dashboard() {
             <div className="muted" style={{ marginBottom: 4 }}>Submission link for contributors</div>
             <code className="link">{origin}/c/{c.id}/submit</code> <Link href={`/c/${c.id}/submit`} className="btn" style={{ padding: "5px 12px", marginLeft: 6 }}>Open</Link>
           </div>
-          <label className="btn" style={{ fontSize: 13 }}>
-            Batch upload screenshots
-            <input type="file" multiple accept="image/*" style={{ display: "none" }} onChange={(e) => onBatch(e.target.files)} />
-          </label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className="btn" style={{ fontSize: 13 }} onClick={() => setBatchOpen((o) => !o)}>Batch upload</button>
+            <button className="btn" style={{ fontSize: 13 }} disabled={!subs.length} onClick={() => downloadCsv(c, subs)}>Download CSV</button>
+          </div>
         </div>
+        {batchOpen && <BatchPanel busy={batchBusy} onImport={onBatch} onClose={() => setBatchOpen(false)} />}
         {batch && <p className="muted">{batch}</p>}
         <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
           {FILTERS.map((f) => (
