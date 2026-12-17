@@ -1,6 +1,7 @@
 import { base64ToBytes, base64ToFloat32, bytesToBase64, float32ToBase64 } from "./base64";
 import { resolveConfig, type EngineConfig } from "./config";
 import { dhashFromGray, phashFromGray, toGrayPIL } from "./hash";
+import { cropImage, detectBorder } from "./border";
 import { getCV } from "./opencv";
 import type { Fingerprint, ImageDataLike } from "./types";
 
@@ -25,9 +26,12 @@ function checkImage(img: ImageDataLike) {
  * Compute pHash, dHash and ORB features. Requires `await init()` first.
  * The result is plain JSON and can be stored and compared later without the image.
  */
-export function fingerprint(img: ImageDataLike, config?: Partial<EngineConfig>): Fingerprint {
-  checkImage(img);
+export function fingerprint(original: ImageDataLike, config?: Partial<EngineConfig>): Fingerprint {
+  checkImage(original);
   const cfg = resolveConfig(config);
+  // Trim a uniform border / re-frame first; everything below is relative to the trimmed image.
+  const trim = detectBorder(original, cfg);
+  const img = trim ? cropImage(original, trim) : original;
   const pilGray = toGrayPIL(img);
   const ph = phashFromGray(pilGray, img.width, img.height);
   const dh = dhashFromGray(pilGray, img.width, img.height);
@@ -49,9 +53,10 @@ export function fingerprint(img: ImageDataLike, config?: Partial<EngineConfig>):
     }
     const descBytes = n > 0 ? new Uint8Array(des.data.slice(0, n * 32)) : new Uint8Array(0);
     return {
-      v: 1,
-      width: img.width,
-      height: img.height,
+      v: 2,
+      width: original.width,
+      height: original.height,
+      trim,
       phash: ph,
       dhash: dh,
       orb: { count: n, keypoints: float32ToBase64(pts), descriptors: bytesToBase64(descBytes) },
@@ -87,13 +92,27 @@ export function decodeOrb(fp: Fingerprint): DecodedOrb {
   return out;
 }
 
-/** Validate an untrusted JSON value (e.g. loaded from a database) as a Fingerprint. */
+/** Width/height of the fingerprinted (trimmed) image. */
+export function fpSize(fp: Fingerprint): { width: number; height: number } {
+  return fp.trim ? { width: fp.trim.width, height: fp.trim.height } : { width: fp.width, height: fp.height };
+}
+
+/**
+ * Validate an untrusted JSON value (e.g. loaded from a database) as a Fingerprint.
+ * v1 fingerprints (before border trimming) are accepted as v2 without a trim.
+ */
 export function parseFingerprint(value: unknown): Fingerprint {
-  const v = (typeof value === "string" ? JSON.parse(value) : value) as Partial<Fingerprint> | null;
+  const raw = (typeof value === "string" ? JSON.parse(value) : value) as (Omit<Partial<Fingerprint>, "v"> & { v?: number }) | null;
+  const v = raw && raw.v === 1 ? { ...raw, v: 2, trim: null } : raw;
   const hex16 = /^[0-9a-f]{16}$/;
+  const t = v?.trim;
+  const trimOk =
+    t === null ||
+    (!!t && [t.x, t.y, t.width, t.height].every((n) => Number.isInteger(n) && n >= 0) && t.width > 0 && t.height > 0 && t.x + t.width <= Number(v!.width) && t.y + t.height <= Number(v!.height));
   if (
     !v ||
-    v.v !== 1 ||
+    v.v !== 2 ||
+    !trimOk ||
     !(Number(v.width) > 0) ||
     !(Number(v.height) > 0) ||
     typeof v.phash !== "string" ||
@@ -105,7 +124,7 @@ export function parseFingerprint(value: unknown): Fingerprint {
     typeof v.orb.descriptors !== "string" ||
     !(Number(v.orb.count) >= 0)
   ) {
-    throw new Error("not a valid ProofDesk fingerprint (v1)");
+    throw new Error("not a valid ProofDesk fingerprint (v2)");
   }
   return v as Fingerprint;
 }

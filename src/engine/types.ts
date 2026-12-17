@@ -6,12 +6,26 @@ export interface ImageDataLike {
   data: Uint8ClampedArray | Uint8Array;
 }
 
+/** Content box kept after trimming a uniform border, in pixels of the original image. */
+export interface TrimBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** JSON-serialisable fingerprint of one screenshot. Can be stored and compared without the image. */
 export interface Fingerprint {
   /** Format version, bump when the algorithm changes in a way that breaks comparisons. */
-  v: 1;
+  v: 2;
+  /** Size of the original image. */
   width: number;
   height: number;
+  /**
+   * Uniform border / re-frame that was trimmed before fingerprinting (see border.ts), or null when none.
+   * Hashes, ORB keypoints, the content band and the clock crop are all relative to this box.
+   */
+  trim: TrimBox | null;
   /** 64-bit perceptual hash (imagehash.phash compatible), 16 hex chars. */
   phash: string;
   /** 64-bit difference hash (imagehash.dhash compatible), 16 hex chars. */
@@ -28,11 +42,22 @@ export interface Fingerprint {
    * Absent = OCR not run yet (it is lazy, see compareImages()).
    */
   clock?: string | null;
+  /** OCR confidence (0-100, tesseract word confidence) of `clock`; absent/null = unknown (treated as low). */
+  clockConfidence?: number | null;
 }
 
-/** Pluggable status-bar clock reader (OCR). Returns "H:MM" or null. */
+/** A clock read with its OCR confidence (0-100). */
+export interface ClockRead {
+  clock: string | null;
+  confidence: number | null;
+}
+
+/**
+ * Pluggable status-bar clock reader (OCR). Returns "H:MM" or null, or a ClockRead with confidence.
+ * It is given the fingerprinted (border-trimmed) image, see fingerprintedImage().
+ */
 export interface ClockReader {
-  readClock(image: ImageDataLike): Promise<string | null> | string | null;
+  readClock(image: ImageDataLike): Promise<string | null | ClockRead> | string | null | ClockRead;
 }
 
 export type FlagKind = "hash" | "content-match" | "hash+content" | "content+clock";
@@ -40,7 +65,7 @@ export type Outcome = "same-image" | "same-screen-details" | "not-duplicate";
 
 export interface Reason {
   /** A flag kind when this reason triggered a flag; otherwise an informational kind. */
-  kind: FlagKind | "info-hash" | "info-content" | "info-spread" | "info-clock";
+  kind: FlagKind | "info-hash" | "info-content" | "info-spread" | "info-clock" | "clock-veto";
   flagged: boolean;
   text: string;
 }
@@ -77,8 +102,20 @@ export interface CompareResult {
     clockA: string | null | undefined;
     clockB: string | null | undefined;
     clockEq: boolean;
+    clockConfidenceA: number | null | undefined;
+    clockConfidenceB: number | null | undefined;
+    /** Both clocks read with high confidence and different. */
+    clockMismatch: boolean;
+    /** Whether a uniform border was trimmed from image A / B before fingerprinting. */
+    trimmedA: boolean;
+    trimmedB: boolean;
   };
-  /** True when the clock tie-breaker could change the outcome but clocks are not known yet. */
+  /**
+   * Feature flags dropped by the clock-mismatch veto (both clocks read with high confidence and different,
+   * no hash flag, no border trimmed). Empty when the veto did not change the outcome.
+   */
+  vetoedFlags: FlagKind[];
+  /** True when the clock tie-breaker or the clock veto could change the outcome but clocks are not known yet. */
   needsClock: boolean;
   matches: {
     /** Inlier keypoints: a[i] in image A corresponds to b[i] in image B (pixels). */

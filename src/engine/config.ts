@@ -40,6 +40,30 @@ export const DEFAULT_CONFIG = {
   clockCropLeft: 0.32,
   clockUpscale: 4,
   clockBorder: 40,
+  /**
+   * Clock-mismatch veto (milestone 1.5): if both status-bar clocks are read with tesseract word confidence
+   * >= this (0-100) and they differ, a feature-based flag is dropped (the hash flag still wins).
+   * Below this, a clock read is "low confidence" and never vetoes. tessdata_fast gives 90+ on clean digits.
+   */
+  clockVetoMinConfidence: 80,
+  /**
+   * Uniform border / re-frame trim (milestone 1.5), see border.ts. A side is trimmed only when:
+   * all four corners share one colour, at least `borderMinFrac` of that dimension is uniform lines,
+   * and the first non-uniform line is a real frame edge (>= `borderEdgeFrac` of its pixels differ from
+   * the border colour), so ordinary screenshots whose margins just happen to be plain are never trimmed.
+   */
+  /** Per-channel max abs difference (0-255) for a pixel to count as the border colour. Flat areas survive JPEG with a few levels of noise; a frame/screen step of >10 levels is clearly visible. */
+  borderTolerance: 10,
+  /** A line (row/column) is uniform when at least this fraction of its pixels match the border colour. */
+  borderLineUniform: 0.98,
+  /** Minimum border thickness per trimmed side, as a fraction of the image dimension (1% = 25 px on 2532). */
+  borderMinFrac: 0.01,
+  /** Maximum border thickness per side; a uniform run longer than this is not treated as a frame. */
+  borderMaxFrac: 0.3,
+  /** The first line inside the border must differ from the border colour in at least this fraction of pixels. */
+  borderEdgeFrac: 0.5,
+  /** Never trim to less than this fraction of the width or height. */
+  borderMinKeep: 0.5,
 };
 
 export type EngineConfig = typeof DEFAULT_CONFIG;

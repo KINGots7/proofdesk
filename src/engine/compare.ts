@@ -1,5 +1,5 @@
 import { resolveConfig, type EngineConfig } from "./config";
-import { decodeOrb, type DecodedOrb } from "./fingerprint";
+import { decodeOrb, fpSize, type DecodedOrb } from "./fingerprint";
 import { hammingHex } from "./hash";
 import { getCV } from "./opencv";
 import { clusterRegions } from "./regions";
@@ -40,8 +40,9 @@ export function matchContent(fpA: Fingerprint, fpB: Fingerprint, config?: Partia
   const cfg = resolveConfig(config);
   const A = decodeOrb(fpA);
   const B = decodeOrb(fpB);
-  const ia = contentIndices(A, fpA.height, cfg);
-  const ib = contentIndices(B, fpB.height, cfg);
+  // keypoints and the content band are relative to the fingerprinted (border-trimmed) image
+  const ia = contentIndices(A, fpSize(fpA).height, cfg);
+  const ib = contentIndices(B, fpSize(fpB).height, cfg);
   const empty: ContentMatch = { goodMatches: 0, a: [], b: [] };
   if (ia.length < 2 || ib.length < 2) return empty;
 
@@ -116,14 +117,30 @@ export function stripSpread(pointsA: Point[], heightA: number, config?: Partial<
 export interface Decision {
   outcome: Outcome;
   flags: FlagKind[];
+  /** Feature flags removed by the clock-mismatch veto (empty if the veto did not apply). */
+  vetoedFlags: FlagKind[];
   needsClock: boolean;
 }
 
-/** The decision rule from the spike (final rule + strip-spread rule for feature-based flags). */
-export function decide(
-  m: { hashDistance: number; contentInliers: number; stripSpread: number; clockEq: boolean; clocksKnown: boolean },
-  config?: Partial<EngineConfig>,
-): Decision {
+export interface DecideInput {
+  hashDistance: number;
+  contentInliers: number;
+  stripSpread: number;
+  clockEq: boolean;
+  clocksKnown: boolean;
+  /** Both clocks read with high OCR confidence (>= clockVetoMinConfidence) and different. */
+  clockMismatch?: boolean;
+  /** A uniform border / re-frame was trimmed from either image (the veto is skipped then). */
+  trimmed?: boolean;
+}
+
+/**
+ * The decision rule from the spike (final rule + strip-spread rule for feature-based flags), plus the
+ * milestone-1.5 clock-mismatch veto: two different status-bar clocks read with high confidence mean two
+ * different screens, so feature-based flags are dropped, unless the hash flags the pair (near-identical
+ * image) or either image was re-framed (its status bar may not be the original one).
+ */
+export function decide(m: DecideInput, config?: Partial<EngineConfig>): Decision {
   const cfg = resolveConfig(config);
   const h = m.hashDistance;
   const c = m.contentInliers;
@@ -135,11 +152,17 @@ export function decide(
     if (h <= cfg.hashNear && c >= cfg.hashContentInliers) flags.push("hash+content");
     if (c >= cfg.clockContentInliers && m.clockEq) flags.push("content+clock");
   }
+  const hashFlag = flags.includes("hash");
+  const vetoApplies = !!m.clockMismatch && !m.trimmed && !hashFlag;
+  const vetoedFlags = vetoApplies ? flags.splice(0) : [];
   let outcome: Outcome = "not-duplicate";
-  if (flags.includes("hash") || (flags.includes("content-match") && h <= cfg.hashNear)) outcome = "same-image";
+  if (hashFlag || (flags.includes("content-match") && h <= cfg.hashNear)) outcome = "same-image";
   else if (flags.length > 0) outcome = "same-screen-details";
-  const needsClock = !m.clocksKnown && spreadOk && c >= cfg.clockContentInliers && c < cfg.contentMatch;
-  return { outcome, flags, needsClock };
+  const inClockBand = spreadOk && c >= cfg.clockContentInliers && c < cfg.contentMatch;
+  // Clocks matter if they could add a flag (tie-breaker band) or veto a feature flag.
+  const vetoPossible = !hashFlag && !m.trimmed && flags.length > 0;
+  const needsClock = !m.clocksKnown && (inClockBand || vetoPossible);
+  return { outcome, flags, vetoedFlags, needsClock };
 }
 
 export interface CompareOptions {
@@ -147,6 +170,9 @@ export interface CompareOptions {
   /** Override the clocks stored on the fingerprints (H:MM or null = unreadable). */
   clockA?: string | null;
   clockB?: string | null;
+  /** Override the clock OCR confidences (0-100) stored on the fingerprints. */
+  clockConfidenceA?: number | null;
+  clockConfidenceB?: number | null;
 }
 
 /**
@@ -161,15 +187,21 @@ export function compare(fpA: Fingerprint, fpB: Fingerprint, options: CompareOpti
   const h = Math.min(ph, dh);
   const match = matchContent(fpA, fpB, cfg);
   const c = match.a.length;
-  const s = stripSpread(match.a, fpA.height, cfg);
+  const s = stripSpread(match.a, fpSize(fpA).height, cfg);
   const clockA = options.clockA !== undefined ? options.clockA : fpA.clock;
   const clockB = options.clockB !== undefined ? options.clockB : fpB.clock;
+  const confA = options.clockConfidenceA !== undefined ? options.clockConfidenceA : fpA.clockConfidence;
+  const confB = options.clockConfidenceB !== undefined ? options.clockConfidenceB : fpB.clockConfidence;
   const clocksKnown = clockA !== undefined && clockB !== undefined;
   const clockEq = !!clockA && !!clockB && clockA === clockB;
-  const d = decide({ hashDistance: h, contentInliers: c, stripSpread: s, clockEq, clocksKnown }, cfg);
+  const high = (x: number | null | undefined) => typeof x === "number" && x >= cfg.clockVetoMinConfidence;
+  const clockMismatch = !!clockA && !!clockB && clockA !== clockB && high(confA) && high(confB);
+  const trimmedA = !!fpA.trim;
+  const trimmedB = !!fpB.trim;
+  const d = decide({ hashDistance: h, contentInliers: c, stripSpread: s, clockEq, clocksKnown, clockMismatch, trimmed: trimmedA || trimmedB }, cfg);
 
   const reasons: Reason[] = [];
-  const has = (k: FlagKind) => d.flags.includes(k);
+  const has = (k: FlagKind) => d.flags.includes(k) || d.vetoedFlags.includes(k);
   if (has("hash")) {
     reasons.push({ kind: "hash", flagged: true, text: `Images are near-identical (perceptual hash distance ${h}/64)` });
   } else {
@@ -198,14 +230,28 @@ export function compare(fpA: Fingerprint, fpB: Fingerprint, options: CompareOpti
       reasons.push({ kind: "info-content", flagged: false, text: `${featureText} (not enough to flag)` });
     }
   }
-  if (clockA && clockB) {
+  if (d.vetoedFlags.length > 0) {
+    // the feature reasons above stay for context but are marked as not flagging
+    for (const r of reasons) if (d.vetoedFlags.includes(r.kind as FlagKind)) r.flagged = false;
+    reasons.push({ kind: "clock-veto", flagged: false, text: `Different status-bar clocks ${clockA} vs ${clockB}, so not the same screen` });
+  } else if (clockA && clockB) {
     reasons.push({
       kind: "info-clock",
       flagged: false,
       text: clockEq ? `Same status-bar clock ${clockA} in both` : `Different status-bar clocks (${clockA} vs ${clockB})`,
     });
   }
+  if (trimmedA || trimmedB) {
+    const which = trimmedA && trimmedB ? "both images" : trimmedA ? "image A" : "image B";
+    reasons.push({ kind: "info-content", flagged: false, text: `A uniform border (re-framed screenshot) was trimmed from ${which} before comparing` });
+  }
 
+  // report matches in original-image pixels (keypoints are relative to the trimmed image)
+  const offA = fpA.trim ?? { x: 0, y: 0 };
+  const offB = fpB.trim ?? { x: 0, y: 0 };
+  const shift = (p: Point, o: { x: number; y: number }): Point => ({ x: p.x + o.x, y: p.y + o.y });
+  const ptsA = match.a.map((p) => shift(p, offA));
+  const ptsB = match.b.map((p) => shift(p, offB));
   const round = (p: Point): Point => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 });
   return {
     outcome: d.outcome,
@@ -222,9 +268,15 @@ export function compare(fpA: Fingerprint, fpB: Fingerprint, options: CompareOpti
       clockA,
       clockB,
       clockEq,
+      clockConfidenceA: confA,
+      clockConfidenceB: confB,
+      clockMismatch,
+      trimmedA,
+      trimmedB,
     },
+    vetoedFlags: d.vetoedFlags,
     needsClock: d.needsClock,
-    matches: { a: match.a.map(round), b: match.b.map(round), regions: clusterRegions(match.a, match.b, cfg.maxRegions) },
+    matches: { a: ptsA.map(round), b: ptsB.map(round), regions: clusterRegions(ptsA, ptsB, cfg.maxRegions) },
     imageA: { width: fpA.width, height: fpA.height },
     imageB: { width: fpB.width, height: fpB.height },
   };

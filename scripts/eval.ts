@@ -23,6 +23,7 @@ import {
   DEFAULT_CONFIG,
   fingerprint,
   init,
+  readClockInto,
   type CompareResult,
   type Fingerprint,
   type ImageDataLike,
@@ -163,7 +164,11 @@ function subKind(ds: string, a: Item, b: Item, k: PairKind): string {
 // ---------------------------------------------------------------- fingerprint cache
 type CacheEntry = { key: string; fp: Fingerprint };
 type CacheFile = { engine: string; entries: Record<string, CacheEntry> };
-const ENGINE_KEY = JSON.stringify({ v: 1, orb: DEFAULT_CONFIG.orbFeatures, clock: [DEFAULT_CONFIG.clockCropTop, DEFAULT_CONFIG.clockCropLeft, DEFAULT_CONFIG.clockUpscale, DEFAULT_CONFIG.clockBorder] });
+const ENGINE_KEY = JSON.stringify({
+  v: 2,
+  orb: DEFAULT_CONFIG.orbFeatures,
+  border: [DEFAULT_CONFIG.borderTolerance, DEFAULT_CONFIG.borderLineUniform, DEFAULT_CONFIG.borderMinFrac, DEFAULT_CONFIG.borderMaxFrac, DEFAULT_CONFIG.borderEdgeFrac, DEFAULT_CONFIG.borderMinKeep],
+  clock: [DEFAULT_CONFIG.clockCropTop, DEFAULT_CONFIG.clockCropLeft, DEFAULT_CONFIG.clockUpscale, DEFAULT_CONFIG.clockBorder] });
 
 class FpStore {
   private path: string;
@@ -232,11 +237,16 @@ type Row = {
   clockB?: string | null;
   clockEq: boolean;
   ocr: boolean;
+  /** Feature flags dropped by the clock-mismatch veto (milestone 1.5). */
+  vetoed?: string[];
+  /** Whether a uniform border was trimmed from image A / B. */
+  trimA?: boolean;
+  trimB?: boolean;
   /** Decision with minStripSpread = 0 (spread rule disabled). */
   ns: { outcome: CompareResult["outcome"]; flags: string[] };
 };
 
-type LevelResult = { level: Level; mode: string; pairs: number; seconds: number; msPerCompare: number; rows: Row[] };
+type LevelResult = { level: Level; mode: string; pairs: number; seconds: number; msPerCompare: number; rows: Row[]; trimmed?: string[] };
 
 const featureFlags = new Set(["content-match", "hash+content", "content+clock"]);
 
@@ -269,11 +279,7 @@ async function evalLevel(ds: string, items: Item[], level: Level, reader?: Tesse
   const readClock = async (it: Item) => {
     const fp = fps.get(it.id)!;
     if (fp.clock === undefined && reader) {
-      try {
-        fp.clock = (await reader.readClock(await image(it))) ?? null;
-      } catch {
-        fp.clock = null;
-      }
+      await readClockInto(reader, await image(it), fp);
       store.markDirty();
     }
   };
@@ -300,12 +306,13 @@ async function evalLevel(ds: string, items: Item[], level: Level, reader?: Tesse
     }
     const m = r.metrics;
     const nsCfg = { minStripSpread: 0 };
-    let ns = decide({ hashDistance: m.hashDistance, contentInliers: m.contentInliers, stripSpread: m.stripSpread, clockEq: m.clockEq, clocksKnown: fa.clock !== undefined && fb.clock !== undefined }, nsCfg);
+    const trimmed = m.trimmedA || m.trimmedB;
+    let ns = decide({ hashDistance: m.hashDistance, contentInliers: m.contentInliers, stripSpread: m.stripSpread, clockEq: m.clockEq, clocksKnown: fa.clock !== undefined && fb.clock !== undefined, clockMismatch: m.clockMismatch, trimmed }, nsCfg);
     if (ns.needsClock && reader) {
       await readClock(a);
       await readClock(b);
-      const eq = !!fa.clock && !!fb.clock && fa.clock === fb.clock;
-      ns = decide({ hashDistance: m.hashDistance, contentInliers: m.contentInliers, stripSpread: m.stripSpread, clockEq: eq, clocksKnown: true }, nsCfg);
+      const r2 = compare(fa, fb); // same metrics, now with both clocks and confidences
+      ns = decide({ hashDistance: m.hashDistance, contentInliers: m.contentInliers, stripSpread: m.stripSpread, clockEq: r2.metrics.clockEq, clocksKnown: true, clockMismatch: r2.metrics.clockMismatch, trimmed }, nsCfg);
     }
     compareMs += performance.now() - t;
     nCompared++;
@@ -325,6 +332,9 @@ async function evalLevel(ds: string, items: Item[], level: Level, reader?: Tesse
       clockB: fb.clock,
       clockEq: m.clockEq,
       ocr,
+      vetoed: r.vetoedFlags,
+      trimA: m.trimmedA,
+      trimB: m.trimmedB,
       ns: { outcome: ns.outcome, flags: ns.flags },
     });
   }
@@ -359,7 +369,9 @@ async function evalLevel(ds: string, items: Item[], level: Level, reader?: Tesse
   store.save();
   const seconds = (Date.now() - start) / 1000;
   log(`${ds}/${level}: done ${rows.length} pairs in ${seconds.toFixed(0)} s (${(compareMs / nCompared).toFixed(1)} ms/pair)`);
-  return { level, mode, pairs: rows.length, seconds, msPerCompare: compareMs / nCompared, rows };
+  const trimmed = items.filter((it) => fps.get(it.id)!.trim).map((it) => it.id);
+  log(`${ds}/${level}: ${trimmed.length} images border-trimmed`);
+  return { level, mode, pairs: rows.length, seconds, msPerCompare: compareMs / nCompared, rows, trimmed };
 }
 
 // ---------------------------------------------------------------- metrics
@@ -437,6 +449,9 @@ function clockStats(rows: Row[]) {
     contentClockFlag: rows.filter((r) => r.flags.includes("content+clock")).length,
     decidedByClock: rows.filter((r) => r.flags.length === 1 && r.flags[0] === "content+clock").length,
     decidedByClockOnHonest: rows.filter((r) => !r.expectDup && r.flags.length === 1 && r.flags[0] === "content+clock").map((r) => `${r.a}|${r.b}`),
+    /** Pairs whose outcome the clock-mismatch veto changed (flag -> not-duplicate). */
+    vetoHonest: rows.filter((r) => !r.expectDup && r.vetoed?.length).map((r) => `${r.a}|${r.b}`),
+    vetoCopies: rows.filter((r) => r.expectDup && r.vetoed?.length).map((r) => `${r.a}|${r.b}`),
   };
 }
 
@@ -467,6 +482,33 @@ function mdDataset(ds: string, items: Item[], results: LevelResult[], summaries:
     L.push(`| ${r.level} | ${pct(s.withSpread.labelAccuracy.copyA!)} | ${pct(s.withSpread.labelAccuracy.copyB!)} | ${s.clock.inClockBand} | ${s.clock.contentClockFlag} | ${s.clock.decidedByClock} |`);
   }
   L.push("");
+  L.push("### Milestone 1.5: clock-mismatch veto and border trim");
+  L.push("");
+  L.push("Veto = both status-bar clocks read with OCR confidence >= " + DEFAULT_CONFIG.clockVetoMinConfidence + " and different, no hash flag, no border trimmed: feature flags are dropped. Trimmed = images where a uniform border / re-frame was detected and trimmed before fingerprinting.");
+  L.push("");
+  L.push("| Level | images trimmed | pairs changed by the veto | of which honest (false flags removed) | of which copies (catches lost) |");
+  L.push("|---|---|---|---|---|");
+  for (const r of results) {
+    const s = summaries[r.level]!;
+    const tr = r.trimmed ?? [];
+    L.push(`| ${r.level} | ${tr.length}/${items.length}${tr.length && tr.length <= 12 ? ` (${tr.join(", ")})` : ""} | ${s.clock.vetoHonest.length + s.clock.vetoCopies.length} | ${s.clock.vetoHonest.length} | ${s.clock.vetoCopies.length}${s.clock.vetoCopies.length ? ` (${s.clock.vetoCopies.join(", ")})` : ""} |`);
+  }
+  L.push("");
+  const prev = run3Summary(ds);
+  if (prev) {
+    L.push("### Run 3 (before milestone 1.5) vs this run");
+    L.push("");
+    L.push("Run 3 numbers from eval/out/report-run3.json (same data, same levels; engine before the clock veto and border trim).");
+    L.push("");
+    L.push("| Level | all copies, run 3 | all copies, now | sibling copies, run 3 | sibling copies, now | false flags (all honest), run 3 | false flags, now |");
+    L.push("|---|---|---|---|---|---|---|");
+    for (const r of results) {
+      const s = summaries[r.level]!.withSpread;
+      const p = prev[r.level];
+      L.push(`| ${r.level} | ${p ? pct(p.catch.all!) : "-"} | ${pct(s.catch.all!)} | ${p ? pct(p.catch.sibling!) : "-"} | ${pct(s.catch.sibling!)} | ${p ? pct(p.falseFlags.all!) : "-"} | ${pct(s.falseFlags.all!)} |`);
+    }
+    L.push("");
+  }
   L.push("### Spread rule validation");
   L.push("");
   L.push("Strips = how many of the 10 content-band strips of image A contain a RANSAC inlier. \"Feature-caught copies\" = copies flagged by a feature rule (content-match, hash+content, content+clock) when the spread rule is disabled.");
@@ -510,13 +552,23 @@ function analyse(rows: Row[]) {
   return { withSpread: summarise(rows), noSpread: summarise(rows, true), spread: spreadStats(rows), clock: clockStats(rows) };
 }
 
+// ---------------------------------------------------------------- run 3 comparison
+const RUN3 = join(OUT, "report-run3.json");
+let run3: { datasets: Record<string, { levels: Record<string, { summary: { withSpread: ReturnType<typeof summarise> } }> }> } | null | undefined;
+function run3Summary(ds: string): Record<string, ReturnType<typeof summarise>> | null {
+  if (run3 === undefined) run3 = existsSync(RUN3) ? JSON.parse(readFileSync(RUN3, "utf8")) : null;
+  const levels = run3?.datasets[ds]?.levels;
+  if (!levels) return null;
+  return Object.fromEntries(Object.entries(levels).map(([k, v]) => [k, v.summary.withSpread]));
+}
+
 // ---------------------------------------------------------------- main
 let previous: { datasets: Record<string, { levels: Record<string, Omit<LevelResult, "level" | "rows"> & { rows: Row[] }> }> } | null = null;
 function loadLevel(ds: string, level: Level): LevelResult {
   previous ??= JSON.parse(readFileSync(join(OUT, "report.json"), "utf8"));
   const l = previous!.datasets[ds]?.levels[level];
   if (!l) throw new Error(`no ${ds}/${level} rows in ${join(OUT, "report.json")}`);
-  return { level, mode: l.mode, pairs: l.pairs, seconds: l.seconds, msPerCompare: l.msPerCompare, rows: l.rows };
+  return { level, mode: l.mode, pairs: l.pairs, seconds: l.seconds, msPerCompare: l.msPerCompare, rows: l.rows, trimmed: (l as { trimmed?: string[] }).trimmed };
 }
 
 async function main() {
@@ -548,7 +600,7 @@ async function main() {
     }
     (report.datasets as Record<string, unknown>)[ds] = {
       images: items.map((i) => ({ id: i.id, kind: i.kind, src: i.src, group: i.group, transform: i.transform ?? null })),
-      levels: Object.fromEntries(results.map((r) => [r.level, { mode: r.mode, pairs: r.pairs, seconds: r.seconds, msPerCompare: r.msPerCompare, summary: summaries[r.level], rows: r.rows }])),
+      levels: Object.fromEntries(results.map((r) => [r.level, { mode: r.mode, pairs: r.pairs, seconds: r.seconds, msPerCompare: r.msPerCompare, trimmed: r.trimmed ?? [], summary: summaries[r.level], rows: r.rows }])),
     };
     md.push(mdDataset(ds, items, results, summaries));
   }

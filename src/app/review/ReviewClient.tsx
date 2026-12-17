@@ -8,8 +8,9 @@ import { DEFAULT_PAIR_ID, DEMO_PAIRS, type DemoPair, type DemoSubmission } from 
 const REGION_COLORS = ["#e5484d", "#0090ff", "#30a46c", "#f76b15", "#8e4ec6", "#d6409f", "#12a594", "#ffb224"];
 
 const OUTCOME_LABEL: Record<Outcome, string> = {
-  "same-image": "Same image",
-  "same-screen-details": "Same screen details",
+  // Honest wording: the hash says "near-identical pixels", features say "same content", not how a copy was made.
+  "same-image": "Near-identical image",
+  "same-screen-details": "Same content, edited copy",
   "not-duplicate": "Not a duplicate",
 };
 const OUTCOME_COLOR: Record<Outcome, string> = {
@@ -178,7 +179,7 @@ function SignalsTable({ r }: { r: CompareResult }) {
           name="Hash distance"
           value={`${m.hashDistance} (pHash ${m.phashDistance}, dHash ${m.dhashDistance})`}
           hit={hashHit}
-          note={`≤ ${cfg.hashSame} = same image`}
+          note={`≤ ${cfg.hashSame} = near-identical image`}
         />
         <Signal
           name="Content inliers"
@@ -196,7 +197,13 @@ function SignalsTable({ r }: { r: CompareResult }) {
           name="Status-bar clock"
           value={clockText}
           hit={r.flags.includes("content+clock")}
-          note={r.needsClock ? "would decide this pair (OCR off in demo)" : "tie-breaker only"}
+          note={
+            r.vetoedFlags.length > 0
+              ? "different clocks: not the same screen (veto)"
+              : r.needsClock
+                ? "could decide this pair (OCR off in demo)"
+                : "tie-breaker / veto only"
+          }
         />
       </tbody>
     </table>

@@ -4,7 +4,7 @@
  */
 import { prepareClockCrop, normaliseClock, encodeBmp } from "./clock";
 import type { EngineConfig } from "./config";
-import type { ClockReader, ImageDataLike } from "./types";
+import type { ClockRead, ClockReader, ImageDataLike } from "./types";
 
 /**
  * Default model: tessdata_fast English, the same model as the Debian/Ubuntu tesseract package the
@@ -52,15 +52,21 @@ export class TesseractClockReader implements ClockReader {
     return this.worker;
   }
 
-  async readClock(image: ImageDataLike): Promise<string | null> {
+  /**
+   * Read the clock with its confidence: the lowest tesseract word confidence (0-100) among the words
+   * containing digits (the clock token), falling back to the line confidence. See clockVetoMinConfidence.
+   */
+  async readClock(image: ImageDataLike): Promise<ClockRead> {
     const crop = prepareClockCrop(image, this.options.config);
     const bmp = encodeBmp(crop);
     const NodeBuffer = (globalThis as { Buffer?: { from(b: Uint8Array): unknown } }).Buffer;
     const input = typeof window === "undefined" && NodeBuffer ? NodeBuffer.from(bmp) : new Blob([bmp as BlobPart], { type: "image/bmp" });
     const worker = await this.getWorker();
-    const { data } = await worker.recognize(input);
+    const { data } = await worker.recognize(input, {}, { text: true, blocks: true });
     this.lastText = String(data?.text ?? "").trim();
-    return normaliseClock(this.lastText);
+    const clock = normaliseClock(this.lastText);
+    if (!clock) return { clock: null, confidence: null };
+    return { clock, confidence: clockConfidence(data) };
   }
 
   async terminate(): Promise<void> {
@@ -70,4 +76,16 @@ export class TesseractClockReader implements ClockReader {
       await w?.terminate();
     }
   }
+}
+
+type OcrWord = { text?: string; confidence?: number };
+type OcrPage = { confidence?: number; blocks?: Array<{ paragraphs?: Array<{ lines?: Array<{ words?: OcrWord[] }> }> }> | null };
+
+/** Min confidence of the words with digits (the clock); page confidence if no word data. */
+export function clockConfidence(page: OcrPage): number | null {
+  const words: OcrWord[] = [];
+  for (const b of page.blocks ?? []) for (const p of b.paragraphs ?? []) for (const l of p.lines ?? []) words.push(...(l.words ?? []));
+  const digitWords = words.filter((w) => /\d/.test(w.text ?? "") && typeof w.confidence === "number");
+  if (digitWords.length) return Math.min(...digitWords.map((w) => w.confidence!));
+  return typeof page.confidence === "number" ? page.confidence : null;
 }

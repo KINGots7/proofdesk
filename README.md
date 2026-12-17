@@ -16,7 +16,9 @@ The duplicate check runs **in the browser** (and in Node for tests and evaluatio
 
 ## How it decides
 
-For two screenshots A and B it computes pHash/dHash distances, ORB matches (1500 features, ratio 0.75, RANSAC 5 px) restricted to the content band (13%–88% of the height, which excludes the status bar and nav bar), and how many of 10 horizontal strips of that band contain matches. Results are `same-image`, `same-screen-details` or `not-duplicate`, with human-readable reasons and matched regions for the UI. All thresholds are in `src/engine/config.ts`.
+For two screenshots A and B it computes pHash/dHash distances, ORB matches (1500 features, ratio 0.75, RANSAC 5 px) restricted to the content band (13%–88% of the height, which excludes the status bar and nav bar), and how many of 10 horizontal strips of that band contain matches. Results are `same-image` (shown as "Near-identical image", hash-based), `same-screen-details` (shown as "Same content, edited copy", feature-based) or `not-duplicate`, with human-readable reasons and matched regions for the UI. All thresholds are in `src/engine/config.ts`.
+
+Before fingerprinting, a clearly uniform border or re-frame (screenshot of a screenshot, letterbox, pillarbox) is detected and trimmed (`src/engine/border.ts`, stored as `fingerprint.trim`); ordinary screenshots are left untouched. If both status-bar clocks are read with high OCR confidence and differ, a feature-based flag is vetoed ("not the same screen"), unless the hash flags the pair or either image was re-framed.
 
 ```ts
 import { init, fingerprint, compare } from "@/engine";
@@ -38,7 +40,7 @@ python eval/generator/generate.py           # regenerate eval/synthetic (needs p
 npm run dev                                # Next.js dev server
 ```
 
-`--ocr` enables the status-bar clock tie-breaker (tesseract.js). It is only used for borderline pairs and downloads the English `tessdata_fast` model on first use.
+`--ocr` enables the status-bar clock tie-breaker and clock-mismatch veto (tesseract.js). It is only used for pairs where the clocks could change the outcome and downloads the English `tessdata_fast` model on first use.
 
 ## License
 

@@ -125,7 +125,9 @@ describe("decision rule", () => {
     expect(decide({ ...base, contentInliers: 190, stripSpread: 6, clockEq: true }).flags).toEqual(["content+clock"]);
     expect(decide({ ...base, contentInliers: 190, stripSpread: 6, clockEq: false }).outcome).toBe("not-duplicate");
     expect(decide({ ...base, contentInliers: 200, stripSpread: 6, clocksKnown: false }).needsClock).toBe(true);
-    expect(decide({ ...base, contentInliers: 220, stripSpread: 6, clocksKnown: false }).needsClock).toBe(false);
+    // since milestone 1.5 a flagged pair also needs clocks (the clock-mismatch veto could overturn it)
+    expect(decide({ ...base, contentInliers: 220, stripSpread: 6, clocksKnown: false }).needsClock).toBe(true);
+    expect(decide({ ...base, contentInliers: 220, stripSpread: 6, clocksKnown: false, trimmed: true }).needsClock).toBe(false);
     expect(decide({ ...base, contentInliers: 200, stripSpread: 5, clocksKnown: false }).needsClock).toBe(false);
     expect(decide({ ...base, contentInliers: 189, stripSpread: 9, clocksKnown: false }).needsClock).toBe(false);
   });
