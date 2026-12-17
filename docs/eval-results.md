@@ -8,25 +8,25 @@ Pair kinds: copyA / copyB = a copy vs its own original; sibling = two copies of 
 
 ## Synthetic dataset (eval/synthetic, 100 fake screenshots)
 
-Images: 40 originals, 35 copyA, 25 copyB. Pairs per level: delivered 4950 (all pairs, 64 ms/compare); whatsapp 4950 (all pairs, 64 ms/compare); telegram 4950 (all pairs, 60 ms/compare); double 4950 (all pairs, 61 ms/compare).
+Images: 40 originals, 35 copyA, 25 copyB. Pairs per level: delivered 4950 (all pairs, 57 ms/compare); whatsapp 4950 (all pairs, 56 ms/compare); telegram 4950 (all pairs, 52 ms/compare); double 4950 (all pairs, 52 ms/compare).
 
 ### Catch rate and false flags (current engine, spread rule on)
 
 | Level | copyA caught | copyB caught | all copies | sibling copies | false flags: samePost | false flags: unrelated | false flags: copy vs other viewer's original | false flags: copy vs other viewer's copy | all honest |
 |---|---|---|---|---|---|---|---|---|---|
-| delivered | 33/35 (94.3%) | 25/25 (100.0%) | 58/60 (96.7%) | 20/22 (90.9%) | 4/120 (3.3%) | 24/8986 (0.3%) | 2/180 (1.1%) | 2/135 (1.5%) | 18/4868 (0.4%) |
-| whatsapp | 32/35 (91.4%) | 25/25 (100.0%) | 57/60 (95.0%) | 20/22 (90.9%) | 2/120 (1.7%) | 22/8986 (0.2%) | 2/180 (1.1%) | 2/135 (1.5%) | 16/4868 (0.3%) |
-| telegram | 35/35 (100.0%) | 25/25 (100.0%) | 60/60 (100.0%) | 22/22 (100.0%) | 4/120 (3.3%) | 16/8986 (0.2%) | 5/180 (2.8%) | 4/135 (3.0%) | 19/4868 (0.4%) |
-| double | 33/35 (94.3%) | 25/25 (100.0%) | 58/60 (96.7%) | 22/22 (100.0%) | 6/120 (5.0%) | 20/8986 (0.2%) | 4/180 (2.2%) | 3/135 (2.2%) | 20/4868 (0.4%) |
+| delivered | 33/35 (94.3%) | 25/25 (100.0%) | 58/60 (96.7%) | 20/22 (90.9%) | 4/120 (3.3%) | 18/8986 (0.2%) | 2/180 (1.1%) | 2/135 (1.5%) | 15/4868 (0.3%) |
+| whatsapp | 32/35 (91.4%) | 25/25 (100.0%) | 57/60 (95.0%) | 20/22 (90.9%) | 2/120 (1.7%) | 16/8986 (0.2%) | 2/180 (1.1%) | 2/135 (1.5%) | 13/4868 (0.3%) |
+| telegram | 35/35 (100.0%) | 25/25 (100.0%) | 60/60 (100.0%) | 22/22 (100.0%) | 4/120 (3.3%) | 10/8986 (0.1%) | 5/180 (2.8%) | 4/135 (3.0%) | 16/4868 (0.3%) |
+| double | 33/35 (94.3%) | 25/25 (100.0%) | 58/60 (96.7%) | 22/22 (100.0%) | 6/120 (5.0%) | 14/8986 (0.2%) | 4/180 (2.2%) | 3/135 (2.2%) | 17/4868 (0.3%) |
 
 ### Outcome label accuracy and clock tie-breaker
 
 | Level | copyA -> same-image | copyB -> same-screen-details | pairs in clock band (spread ok, 190 <= c < 220) | content+clock flags | flags decided by clock only |
 |---|---|---|---|---|---|
-| delivered | 26/35 (74.3%) | 0/25 (0.0%) | 17 | 26 | 0 |
-| whatsapp | 25/35 (71.4%) | 0/25 (0.0%) | 24 | 25 | 0 |
-| telegram | 25/35 (71.4%) | 0/25 (0.0%) | 11 | 18 | 2 |
-| double | 24/35 (68.6%) | 0/25 (0.0%) | 19 | 17 | 2 |
+| delivered | 26/35 (74.3%) | 0/25 (0.0%) | 17 | 31 | 0 |
+| whatsapp | 25/35 (71.4%) | 0/25 (0.0%) | 24 | 29 | 0 |
+| telegram | 25/35 (71.4%) | 0/25 (0.0%) | 11 | 31 | 2 |
+| double | 24/35 (68.6%) | 0/25 (0.0%) | 19 | 30 | 2 |
 
 ### Milestone 1.5: clock-mismatch veto and border trim
 
@@ -45,10 +45,10 @@ Run 3 numbers from eval/out/report-run3.json (same data, same levels; engine bef
 
 | Level | all copies, run 3 | all copies, now | sibling copies, run 3 | sibling copies, now | false flags (all honest), run 3 | false flags, now |
 |---|---|---|---|---|---|---|
-| delivered | 57/60 (95.0%) | 58/60 (96.7%) | 18/22 (81.8%) | 20/22 (90.9%) | 41/4868 (0.8%) | 18/4868 (0.4%) |
-| whatsapp | 55/60 (91.7%) | 57/60 (95.0%) | 19/22 (86.4%) | 20/22 (90.9%) | 32/4868 (0.7%) | 16/4868 (0.3%) |
-| telegram | 59/60 (98.3%) | 60/60 (100.0%) | 21/22 (95.5%) | 22/22 (100.0%) | 48/4868 (1.0%) | 19/4868 (0.4%) |
-| double | 56/60 (93.3%) | 58/60 (96.7%) | 21/22 (95.5%) | 22/22 (100.0%) | 54/4868 (1.1%) | 20/4868 (0.4%) |
+| delivered | 57/60 (95.0%) | 58/60 (96.7%) | 18/22 (81.8%) | 20/22 (90.9%) | 41/4868 (0.8%) | 15/4868 (0.3%) |
+| whatsapp | 55/60 (91.7%) | 57/60 (95.0%) | 19/22 (86.4%) | 20/22 (90.9%) | 32/4868 (0.7%) | 13/4868 (0.3%) |
+| telegram | 59/60 (98.3%) | 60/60 (100.0%) | 21/22 (95.5%) | 22/22 (100.0%) | 48/4868 (1.0%) | 16/4868 (0.3%) |
+| double | 56/60 (93.3%) | 58/60 (96.7%) | 21/22 (95.5%) | 22/22 (100.0%) | 54/4868 (1.1%) | 17/4868 (0.3%) |
 
 ### Spread rule validation
 
@@ -56,21 +56,21 @@ Strips = how many of the 10 content-band strips of image A contain a RANSAC inli
 
 | Level | min strips, feature-caught copies | max strips, honest pairs with c >= 170 | honest pairs with c >= 170 | copies caught without spread rule | false flags without spread rule | false flags prevented | catches lost |
 |---|---|---|---|---|---|---|---|
-| delivered | 6 (n=49) | 9 | 41 | 58/60 (96.7%) | 18/4868 (0.4%) | 0 | 0 |
-| whatsapp | 6 (n=54) | 9 | 31 | 57/60 (95.0%) | 16/4868 (0.3%) | 0 | 0 |
-| telegram | 6 (n=60) | 9 | 53 | 60/60 (100.0%) | 19/4868 (0.4%) | 0 | 0 |
-| double | 6 (n=58) | 9 | 54 | 58/60 (96.7%) | 20/4868 (0.4%) | 0 | 0 |
+| delivered | 6 (n=49) | 9 | 41 | 58/60 (96.7%) | 15/4868 (0.3%) | 0 | 0 |
+| whatsapp | 6 (n=54) | 9 | 31 | 57/60 (95.0%) | 13/4868 (0.3%) | 0 | 0 |
+| telegram | 6 (n=60) | 9 | 53 | 60/60 (100.0%) | 16/4868 (0.3%) | 0 | 0 |
+| double | 6 (n=58) | 9 | 54 | 58/60 (96.7%) | 17/4868 (0.3%) | 0 | 0 |
 
 ### Missed and false-flagged pairs
 
-- **delivered**: missed copies: p01v06|p01v06_a, p02v12|p02v12_a; missed sibling copies: p03v08_a|p03v08_b, p02v12_a|p02v12_b; false flags: p01v05|p05v09, p01v05|p05v09_b, p01v11|p07v03, p02v11|p08v07, p02v11|p08v07_a, p04v05|p04v09, p04v09|p04v05_a, p05v09|p03v05_a, p05v05|p07v05, p07v06|p07v02, p07v06|p07v02_b, p08v07|p02v11_a, p08v07|p02v11_b, p04v09_a|p04v05_a, p03v05_a|p05v09_b, p06v09_a|p06v02_b, p02v11_a|p08v07_a, p08v07_a|p02v11_b; caught with the other label: p00v02|p00v02_a:same-screen-details, p03v08|p03v08_a:same-screen-details, p04v05|p04v05_a:same-screen-details, p04v04|p04v04_a:same-screen-details, p06v04|p06v04_a:same-screen-details, p07v05|p07v05_a:same-screen-details, p08v08|p08v08_a:same-screen-details, p00v02|p00v02_b:same-image, p00v10|p00v10_b:same-image, p00v06|p00v06_b:same-image, p00v07|p00v07_b:same-image, p01v05|p01v05_b:same-image, p01v08|p01v08_b:same-image, p01v11|p01v11_b:same-image, p02v02|p02v02_b:same-image, p02v12|p02v12_b:same-image, p02v11|p02v11_b:same-image, p02v07|p02v07_b:same-image, p03v08|p03v08_b:same-image, p04v01|p04v01_b:same-image, p04v09|p04v09_b:same-image, p05v09|p05v09_b:same-image, p05v05|p05v05_b:same-image, p05v01|p05v01_b:same-image, p06v02|p06v02_b:same-image, p06v09|p06v09_b:same-image, p07v02|p07v02_b:same-image, p08v06|p08v06_b:same-image, p08v12|p08v12_b:same-image, p08v08|p08v08_b:same-image, p09v05|p09v05_b:same-image, p09v04|p09v04_b:same-image
-- **whatsapp**: missed copies: p01v06|p01v06_a, p02v12|p02v12_a, p03v08|p03v08_a; missed sibling copies: p02v07_a|p02v07_b, p02v12_a|p02v12_b; false flags: p00v02|p06v02_a, p02v11|p08v07, p02v11|p08v07_a, p05v05|p09v05, p05v01|p01v05_b, p07v05|p05v05_b, p07v06|p07v02, p07v06|p07v02_a, p07v06|p07v02_b, p08v07|p02v11_a, p08v07|p02v11_b, p04v09_a|p04v05_a, p06v09_a|p06v02_b, p06v02_a|p00v02_b, p02v11_a|p08v07_a, p08v07_a|p02v11_b; caught with the other label: p01v05|p01v05_a:same-screen-details, p04v04|p04v04_a:same-screen-details, p05v01|p05v01_a:same-screen-details, p06v04|p06v04_a:same-screen-details, p07v05|p07v05_a:same-screen-details, p08v08|p08v08_a:same-screen-details, p09v04|p09v04_a:same-screen-details, p00v02|p00v02_b:same-image, p00v10|p00v10_b:same-image, p00v06|p00v06_b:same-image, p00v07|p00v07_b:same-image, p01v05|p01v05_b:same-image, p01v08|p01v08_b:same-image, p01v11|p01v11_b:same-image, p02v02|p02v02_b:same-image, p02v12|p02v12_b:same-image, p02v11|p02v11_b:same-image, p02v07|p02v07_b:same-image, p03v08|p03v08_b:same-image, p04v01|p04v01_b:same-image, p04v09|p04v09_b:same-image, p05v09|p05v09_b:same-image, p05v05|p05v05_b:same-image, p05v01|p05v01_b:same-image, p06v02|p06v02_b:same-image, p06v09|p06v09_b:same-image, p07v02|p07v02_b:same-image, p08v06|p08v06_b:same-image, p08v12|p08v12_b:same-image, p08v08|p08v08_b:same-image, p09v05|p09v05_b:same-image, p09v04|p09v04_b:same-image
-- **telegram**: false flags: p01v05|p05v01, p01v05|p05v01_b, p02v11|p02v07, p02v11|p08v07, p02v11|p08v07_a, p02v07|p02v11_a, p02v07|p02v11_b, p06v09|p06v02_a, p07v06|p07v02_a, p08v07|p02v11_a, p08v07|p02v11_b, p09v09|p09v05, p09v09|p09v05_b, p07v02_a|p07v06_a, p06v09_a|p06v02_b, p02v11_a|p08v07_a, p08v07_a|p02v11_b, p00v02_a|p00v06_b, p02v07_b|p02v11_b; caught with the other label: p01v06|p01v06_a:same-screen-details, p02v12|p02v12_a:same-screen-details, p03v08|p03v08_a:same-screen-details, p04v05|p04v05_a:same-screen-details, p04v04|p04v04_a:same-screen-details, p05v01|p05v01_a:same-screen-details, p06v04|p06v04_a:same-screen-details, p07v05|p07v05_a:same-screen-details, p08v08|p08v08_a:same-screen-details, p09v04|p09v04_a:same-screen-details, p00v02|p00v02_b:same-image, p00v10|p00v10_b:same-image, p00v06|p00v06_b:same-image, p00v07|p00v07_b:same-image, p01v05|p01v05_b:same-image, p01v08|p01v08_b:same-image, p01v11|p01v11_b:same-image, p02v02|p02v02_b:same-image, p02v12|p02v12_b:same-image, p02v11|p02v11_b:same-image, p02v07|p02v07_b:same-image, p03v08|p03v08_b:same-image, p04v01|p04v01_b:same-image, p04v09|p04v09_b:same-image, p05v09|p05v09_b:same-image, p05v05|p05v05_b:same-image, p05v01|p05v01_b:same-image, p06v02|p06v02_b:same-image, p06v09|p06v09_b:same-image, p07v02|p07v02_b:same-image, p08v06|p08v06_b:same-image, p08v12|p08v12_b:same-image, p08v08|p08v08_b:same-image, p09v05|p09v05_b:same-image, p09v04|p09v04_b:same-image
-- **double**: missed copies: p05v01|p05v01_a, p07v05|p07v05_a; false flags: p02v12|p08v12, p02v12|p08v12_a, p02v12|p08v12_b, p02v11|p02v07, p02v11|p08v07, p02v11|p08v07_a, p02v07|p02v11_b, p04v05|p04v09, p06v09|p06v02_a, p07v06|p07v02, p07v06|p07v02_b, p07v02|p07v06_a, p08v07|p02v11_a, p08v07|p02v11_b, p09v09|p03v01_a, p06v02_a|p06v09_b, p02v11_a|p08v07_a, p08v07_a|p02v11_b, p07v06_a|p07v02_b, p00v02_a|p00v06_b; caught with the other label: p00v02|p00v02_a:same-screen-details, p01v06|p01v06_a:same-screen-details, p02v12|p02v12_a:same-screen-details, p03v08|p03v08_a:same-screen-details, p04v05|p04v05_a:same-screen-details, p04v04|p04v04_a:same-screen-details, p06v04|p06v04_a:same-screen-details, p08v08|p08v08_a:same-screen-details, p09v04|p09v04_a:same-screen-details, p00v02|p00v02_b:same-image, p00v10|p00v10_b:same-image, p00v06|p00v06_b:same-image, p00v07|p00v07_b:same-image, p01v05|p01v05_b:same-image, p01v08|p01v08_b:same-image, p01v11|p01v11_b:same-image, p02v02|p02v02_b:same-image, p02v12|p02v12_b:same-image, p02v11|p02v11_b:same-image, p02v07|p02v07_b:same-image, p03v08|p03v08_b:same-image, p04v01|p04v01_b:same-image, p04v09|p04v09_b:same-image, p05v09|p05v09_b:same-image, p05v05|p05v05_b:same-image, p05v01|p05v01_b:same-image, p06v02|p06v02_b:same-image, p06v09|p06v09_b:same-image, p07v02|p07v02_b:same-image, p08v06|p08v06_b:same-image, p08v12|p08v12_b:same-image, p08v08|p08v08_b:same-image, p09v05|p09v05_b:same-image, p09v04|p09v04_b:same-image
+- **delivered**: missed copies: p01v06|p01v06_a, p02v12|p02v12_a; missed sibling copies: p03v08_a|p03v08_b, p02v12_a|p02v12_b; false flags: p01v05|p05v09, p01v05|p05v09_b, p01v11|p07v03, p02v11|p08v07, p04v05|p04v09, p04v09|p04v05_a, p05v09|p03v05_a, p05v05|p07v05, p07v06|p07v02, p07v06|p07v02_b, p08v07|p02v11_a, p08v07|p02v11_b, p04v09_a|p04v05_a, p03v05_a|p05v09_b, p06v09_a|p06v02_b; caught with the other label: p00v02|p00v02_a:same-screen-details, p03v08|p03v08_a:same-screen-details, p04v05|p04v05_a:same-screen-details, p04v04|p04v04_a:same-screen-details, p06v04|p06v04_a:same-screen-details, p07v05|p07v05_a:same-screen-details, p08v08|p08v08_a:same-screen-details, p00v02|p00v02_b:same-image, p00v10|p00v10_b:same-image, p00v06|p00v06_b:same-image, p00v07|p00v07_b:same-image, p01v05|p01v05_b:same-image, p01v08|p01v08_b:same-image, p01v11|p01v11_b:same-image, p02v02|p02v02_b:same-image, p02v12|p02v12_b:same-image, p02v11|p02v11_b:same-image, p02v07|p02v07_b:same-image, p03v08|p03v08_b:same-image, p04v01|p04v01_b:same-image, p04v09|p04v09_b:same-image, p05v09|p05v09_b:same-image, p05v05|p05v05_b:same-image, p05v01|p05v01_b:same-image, p06v02|p06v02_b:same-image, p06v09|p06v09_b:same-image, p07v02|p07v02_b:same-image, p08v06|p08v06_b:same-image, p08v12|p08v12_b:same-image, p08v08|p08v08_b:same-image, p09v05|p09v05_b:same-image, p09v04|p09v04_b:same-image
+- **whatsapp**: missed copies: p01v06|p01v06_a, p02v12|p02v12_a, p03v08|p03v08_a; missed sibling copies: p02v07_a|p02v07_b, p02v12_a|p02v12_b; false flags: p00v02|p06v02_a, p02v11|p08v07, p05v05|p09v05, p05v01|p01v05_b, p07v05|p05v05_b, p07v06|p07v02, p07v06|p07v02_a, p07v06|p07v02_b, p08v07|p02v11_a, p08v07|p02v11_b, p04v09_a|p04v05_a, p06v09_a|p06v02_b, p06v02_a|p00v02_b; caught with the other label: p01v05|p01v05_a:same-screen-details, p04v04|p04v04_a:same-screen-details, p05v01|p05v01_a:same-screen-details, p06v04|p06v04_a:same-screen-details, p07v05|p07v05_a:same-screen-details, p08v08|p08v08_a:same-screen-details, p09v04|p09v04_a:same-screen-details, p00v02|p00v02_b:same-image, p00v10|p00v10_b:same-image, p00v06|p00v06_b:same-image, p00v07|p00v07_b:same-image, p01v05|p01v05_b:same-image, p01v08|p01v08_b:same-image, p01v11|p01v11_b:same-image, p02v02|p02v02_b:same-image, p02v12|p02v12_b:same-image, p02v11|p02v11_b:same-image, p02v07|p02v07_b:same-image, p03v08|p03v08_b:same-image, p04v01|p04v01_b:same-image, p04v09|p04v09_b:same-image, p05v09|p05v09_b:same-image, p05v05|p05v05_b:same-image, p05v01|p05v01_b:same-image, p06v02|p06v02_b:same-image, p06v09|p06v09_b:same-image, p07v02|p07v02_b:same-image, p08v06|p08v06_b:same-image, p08v12|p08v12_b:same-image, p08v08|p08v08_b:same-image, p09v05|p09v05_b:same-image, p09v04|p09v04_b:same-image
+- **telegram**: false flags: p01v05|p05v01, p01v05|p05v01_b, p02v11|p02v07, p02v11|p08v07, p02v07|p02v11_a, p02v07|p02v11_b, p06v09|p06v02_a, p07v06|p07v02_a, p08v07|p02v11_a, p08v07|p02v11_b, p09v09|p09v05, p09v09|p09v05_b, p07v02_a|p07v06_a, p06v09_a|p06v02_b, p00v02_a|p00v06_b, p02v07_b|p02v11_b; caught with the other label: p01v06|p01v06_a:same-screen-details, p02v12|p02v12_a:same-screen-details, p03v08|p03v08_a:same-screen-details, p04v05|p04v05_a:same-screen-details, p04v04|p04v04_a:same-screen-details, p05v01|p05v01_a:same-screen-details, p06v04|p06v04_a:same-screen-details, p07v05|p07v05_a:same-screen-details, p08v08|p08v08_a:same-screen-details, p09v04|p09v04_a:same-screen-details, p00v02|p00v02_b:same-image, p00v10|p00v10_b:same-image, p00v06|p00v06_b:same-image, p00v07|p00v07_b:same-image, p01v05|p01v05_b:same-image, p01v08|p01v08_b:same-image, p01v11|p01v11_b:same-image, p02v02|p02v02_b:same-image, p02v12|p02v12_b:same-image, p02v11|p02v11_b:same-image, p02v07|p02v07_b:same-image, p03v08|p03v08_b:same-image, p04v01|p04v01_b:same-image, p04v09|p04v09_b:same-image, p05v09|p05v09_b:same-image, p05v05|p05v05_b:same-image, p05v01|p05v01_b:same-image, p06v02|p06v02_b:same-image, p06v09|p06v09_b:same-image, p07v02|p07v02_b:same-image, p08v06|p08v06_b:same-image, p08v12|p08v12_b:same-image, p08v08|p08v08_b:same-image, p09v05|p09v05_b:same-image, p09v04|p09v04_b:same-image
+- **double**: missed copies: p05v01|p05v01_a, p07v05|p07v05_a; false flags: p02v12|p08v12, p02v12|p08v12_a, p02v12|p08v12_b, p02v11|p02v07, p02v11|p08v07, p02v07|p02v11_b, p04v05|p04v09, p06v09|p06v02_a, p07v06|p07v02, p07v06|p07v02_b, p07v02|p07v06_a, p08v07|p02v11_a, p08v07|p02v11_b, p09v09|p03v01_a, p06v02_a|p06v09_b, p07v06_a|p07v02_b, p00v02_a|p00v06_b; caught with the other label: p00v02|p00v02_a:same-screen-details, p01v06|p01v06_a:same-screen-details, p02v12|p02v12_a:same-screen-details, p03v08|p03v08_a:same-screen-details, p04v05|p04v05_a:same-screen-details, p04v04|p04v04_a:same-screen-details, p06v04|p06v04_a:same-screen-details, p08v08|p08v08_a:same-screen-details, p09v04|p09v04_a:same-screen-details, p00v02|p00v02_b:same-image, p00v10|p00v10_b:same-image, p00v06|p00v06_b:same-image, p00v07|p00v07_b:same-image, p01v05|p01v05_b:same-image, p01v08|p01v08_b:same-image, p01v11|p01v11_b:same-image, p02v02|p02v02_b:same-image, p02v12|p02v12_b:same-image, p02v11|p02v11_b:same-image, p02v07|p02v07_b:same-image, p03v08|p03v08_b:same-image, p04v01|p04v01_b:same-image, p04v09|p04v09_b:same-image, p05v09|p05v09_b:same-image, p05v05|p05v05_b:same-image, p05v01|p05v01_b:same-image, p06v02|p06v02_b:same-image, p06v09|p06v09_b:same-image, p07v02|p07v02_b:same-image, p08v06|p08v06_b:same-image, p08v12|p08v12_b:same-image, p08v08|p08v08_b:same-image, p09v05|p09v05_b:same-image, p09v04|p09v04_b:same-image
 
 ## Real screenshots (eval/private, not committed)
 
-Images: 15 originals, 20 copyA, 0 copyB. Pairs per level: delivered 595 (all pairs, 109 ms/compare); whatsapp 595 (all pairs, 93 ms/compare); telegram 595 (all pairs, 90 ms/compare); double 595 (all pairs, 93 ms/compare).
+Images: 15 originals, 20 copyA, 0 copyB. Pairs per level: delivered 595 (all pairs, 70 ms/compare); whatsapp 595 (all pairs, 75 ms/compare); telegram 595 (all pairs, 77 ms/compare); double 595 (all pairs, 77 ms/compare).
 
 ### Catch rate and false flags (current engine, spread rule on)
 
@@ -193,3 +193,16 @@ Checked with `npx tsx scripts/eval-subset.ts` (cached fingerprints from eval/out
 | real-set changes | 0 |
 
 The full 5,000-pair eval was not re-run; the rule only removes hash flags on trimmed pairs, and every trimmed pair was re-checked.
+
+## Full eval re-run after the milestone 2 fix (run 5, 2026-12-17 15:11 WAT)
+
+`npm run eval:all` on the engine with the trimmed-hash rule. Confirmed totals (they match the estimates made from the subset check):
+
+| Level | synthetic copies caught | synthetic false flags | real copies caught | real false flags |
+|---|---|---|---|---|
+| delivered | 58/60 (96.7%) | 15/4868 (0.3%) | 20/20 | 0/570 |
+| whatsapp | 57/60 (95.0%) | 13/4868 (0.3%) | 20/20 | 0/570 |
+| telegram | 60/60 (100.0%) | 16/4868 (0.3%) | 20/20 | 0/570 |
+| double | 58/60 (96.7%) | 17/4868 (0.3%) | 20/20 | 0/570 |
+
+Run 5 log: eval/out/eval-run5.log (not committed). Run 4 report kept in eval/out/report-run4.json.
