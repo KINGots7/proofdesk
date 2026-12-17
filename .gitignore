@@ -1,0 +1,25 @@
+# dependencies / build output
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Amplify local state
+.amplify/
+amplify.local.json
+
+# secrets and env files
+.secrets/
+.secrets
+.env*
+
+# eval: real third-party screenshots and generated output must never be committed
+eval/private/
+eval/out/
+
+# misc
+.DS_Store
+*.log
+!docs/*.log
+coverage/
