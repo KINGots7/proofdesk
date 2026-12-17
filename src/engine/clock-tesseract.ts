@@ -18,6 +18,10 @@ export interface TesseractClockReaderOptions {
   langPath?: string;
   /** Whether `${langPath}/eng.traineddata.gz` is gzipped. Default false. */
   gzip?: boolean;
+  /** Browser: URL of tesseract.js's worker.min.js (default: jsDelivr CDN). */
+  workerPath?: string;
+  /** Browser: folder/URL of the tesseract.js-core WASM files (default: jsDelivr CDN). */
+  corePath?: string;
   /** Node only: where tesseract.js caches the downloaded model. */
   cachePath?: string;
   config?: Partial<EngineConfig>;
@@ -41,6 +45,8 @@ export class TesseractClockReader implements ClockReader {
           gzip: this.options.gzip ?? false,
         };
         if (this.options.cachePath) opts.cachePath = this.options.cachePath;
+        if (this.options.workerPath) opts.workerPath = this.options.workerPath;
+        if (this.options.corePath) opts.corePath = this.options.corePath;
         const worker = await createWorker("eng", 1, opts);
         await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
         return worker;

@@ -22,6 +22,13 @@ export const DEFAULT_CONFIG = {
    */
   hashSame: 3,
   /**
+   * Hash flag on a border-trimmed pair (milestone 2): when either image was trimmed, the whole-image hash of the
+   * trimmed crop can collide with an unrelated screenshot of the same layout (run 4: p08v07_a vs p02v11* at
+   * hash distance 0 with only 33-71 content inliers). Then the hash flag also needs content inliers >= this and
+   * strip spread >= minStripSpread. Real trimmed copies in run 4 had 166+ inliers, unrelated collisions <= 71.
+   */
+  trimmedHashMinInliers: 120,
+  /**
    * Feature flags need inliers in at least this many strips (does not apply to the hash flag).
    * 5 in the spike; 6 since the milestone-1 eval (removes a real profile-page false flag at 5 strips).
    */

@@ -146,7 +146,9 @@ export function decide(m: DecideInput, config?: Partial<EngineConfig>): Decision
   const c = m.contentInliers;
   const spreadOk = m.stripSpread >= cfg.minStripSpread;
   const flags: FlagKind[] = [];
-  if (h <= cfg.hashSame) flags.push("hash");
+  // A trimmed image's hash can collide with unrelated same-layout screenshots: require feature support then.
+  const trimmedHashOk = !m.trimmed || (spreadOk && c >= cfg.trimmedHashMinInliers);
+  if (h <= cfg.hashSame && trimmedHashOk) flags.push("hash");
   if (spreadOk) {
     if (c >= cfg.contentMatch) flags.push("content-match");
     if (h <= cfg.hashNear && c >= cfg.hashContentInliers) flags.push("hash+content");

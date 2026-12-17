@@ -2,18 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadImageFromBlob } from "@/engine/browser";
-import { compare, DEFAULT_CONFIG, fingerprint, init, type CompareResult, type Fingerprint, type Outcome } from "@/engine/index";
+import { DEFAULT_CONFIG, fingerprint, init, type CompareResult, type Fingerprint, type Outcome } from "@/engine/index";
+import { compareWithClock } from "@/lib/ocr";
 import { DEFAULT_PAIR_ID, DEMO_PAIRS, type DemoPair, type DemoSubmission } from "./demo-data";
 
-const REGION_COLORS = ["#e5484d", "#0090ff", "#30a46c", "#f76b15", "#8e4ec6", "#d6409f", "#12a594", "#ffb224"];
+export const REGION_COLORS = ["#e5484d", "#0090ff", "#30a46c", "#f76b15", "#8e4ec6", "#d6409f", "#12a594", "#ffb224"];
 
-const OUTCOME_LABEL: Record<Outcome, string> = {
+export const OUTCOME_LABEL: Record<Outcome, string> = {
   // Honest wording: the hash says "near-identical pixels", features say "same content", not how a copy was made.
   "same-image": "Near-identical image",
   "same-screen-details": "Same content, edited copy",
   "not-duplicate": "Not a duplicate",
 };
-const OUTCOME_COLOR: Record<Outcome, string> = {
+export const OUTCOME_COLOR: Record<Outcome, string> = {
   "same-image": "#c62a2f",
   "same-screen-details": "#c25400",
   "not-duplicate": "#2b7a4b",
@@ -21,14 +22,25 @@ const OUTCOME_COLOR: Record<Outcome, string> = {
 
 // Fingerprints are computed once per image (client-side) and reused across pairs.
 const fpCache = new Map<string, Promise<Fingerprint>>();
+const imgCache = new Map<string, Promise<ImageData>>();
+function imageOf(sub: DemoSubmission): Promise<ImageData> {
+  let p = imgCache.get(sub.id);
+  if (!p) {
+    p = (async () => {
+      const res = await fetch(sub.src);
+      if (!res.ok) throw new Error(`Could not load ${sub.src}`);
+      return (await loadImageFromBlob(await res.blob())) as ImageData;
+    })();
+    imgCache.set(sub.id, p);
+  }
+  return p;
+}
 function fingerprintOf(sub: DemoSubmission): Promise<Fingerprint> {
   let p = fpCache.get(sub.id);
   if (!p) {
     p = (async () => {
       await init();
-      const res = await fetch(sub.src);
-      if (!res.ok) throw new Error(`Could not load ${sub.src}`);
-      return fingerprint(await loadImageFromBlob(await res.blob()));
+      return fingerprint(await imageOf(sub));
     })();
     fpCache.set(sub.id, p);
   }
@@ -37,11 +49,12 @@ function fingerprintOf(sub: DemoSubmission): Promise<Fingerprint> {
 
 async function comparePair(pair: DemoPair): Promise<CompareResult> {
   const [a, b] = await Promise.all([fingerprintOf(pair.a), fingerprintOf(pair.b)]);
-  // Clock OCR (tesseract) is not run in this offline demo; compare() reports needsClock if it would matter.
-  return compare(a, b);
+  // Same as the eval: status-bar clock OCR (tesseract.js, tessdata_fast, served from /tesseract) runs lazily,
+  // only when the clocks could change the outcome, and applies the clock-mismatch veto.
+  return compareWithClock(a, b, { a: () => imageOf(pair.a), b: () => imageOf(pair.b) });
 }
 
-function fmtTime(iso: string) {
+export function fmtTime(iso: string) {
   return new Date(iso).toLocaleString("en-GB", {
     timeZone: "UTC",
     day: "2-digit",
@@ -52,7 +65,7 @@ function fmtTime(iso: string) {
   }) + " UTC";
 }
 
-function OutcomeBadge({ outcome }: { outcome: Outcome }) {
+export function OutcomeBadge({ outcome }: { outcome: Outcome }) {
   return (
     <span
       style={{
@@ -70,22 +83,24 @@ function OutcomeBadge({ outcome }: { outcome: Outcome }) {
   );
 }
 
-function ImageWithOverlay({
+export function ImageWithOverlay({
   sub,
   label,
   side,
   result,
+  width = 300,
 }: {
   sub: DemoSubmission;
   label: string;
   side: "a" | "b";
   result: CompareResult | null;
+  width?: number;
 }) {
   const dims = result ? (side === "a" ? result.imageA : result.imageB) : null;
   const points = result ? result.matches[side] : [];
   const regions = result ? result.matches.regions : [];
   return (
-    <figure style={{ margin: 0, width: 300 }}>
+    <figure style={{ margin: 0, width }}>
       <figcaption style={{ marginBottom: 8, fontSize: 14, lineHeight: 1.4 }}>
         <div style={{ fontSize: 12, color: "#6b7280", textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</div>
         <div style={{ fontWeight: 600 }}>
@@ -95,13 +110,13 @@ function ImageWithOverlay({
       </figcaption>
       <div style={{ position: "relative", border: "1px solid #d1d5db", borderRadius: 6, lineHeight: 0 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={sub.src} alt={`Proof screenshot from ${sub.handle}`} style={{ width: "100%", height: "auto", display: "block", borderRadius: 6 }} />
+        <img src={sub.src || undefined} alt={`Proof screenshot from ${sub.handle}`} style={{ width: "100%", height: "auto", display: "block", borderRadius: 6 }} />
         {dims && (
           <svg
             data-testid={`overlay-${side}`}
             viewBox={`0 0 ${dims.width} ${dims.height}`}
             preserveAspectRatio="none"
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible" }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "hidden" }}
           >
             {points.map((p, i) => (
               <circle key={`p${i}`} cx={p.x} cy={p.y} r={3} fill="#facc15" fillOpacity={0.85} />
@@ -148,14 +163,14 @@ function Signal({ name, value, hit, note }: { name: string; value: string; hit: 
       <td style={{ padding: "6px 8px", fontWeight: 500 }}>{name}</td>
       <td style={{ padding: "6px 8px", fontVariantNumeric: "tabular-nums" }}>{value}</td>
       <td style={{ padding: "6px 8px" }}>
-        <span style={{ color: hit ? "#c62a2f" : "#6b7280", fontWeight: hit ? 600 : 400 }}>{hit ? "● matched" : "○ no"}</span>
+        <span style={{ color: hit ? "#c62a2f" : "#6b7280", fontWeight: hit ? 600 : 400, whiteSpace: "nowrap" }}>{hit ? "● matched" : "○ no"}</span>
       </td>
       <td style={{ padding: "6px 8px", color: "#6b7280", fontSize: 12 }}>{note}</td>
     </tr>
   );
 }
 
-function SignalsTable({ r }: { r: CompareResult }) {
+export function SignalsTable({ r }: { r: CompareResult }) {
   const cfg = DEFAULT_CONFIG;
   const m = r.metrics;
   const hashHit = r.flags.includes("hash") || r.flags.includes("hash+content");
@@ -201,7 +216,7 @@ function SignalsTable({ r }: { r: CompareResult }) {
             r.vetoedFlags.length > 0
               ? "different clocks: not the same screen (veto)"
               : r.needsClock
-                ? "could decide this pair (OCR off in demo)"
+                ? "could decide this pair (clock not read)"
                 : "tie-breaker / veto only"
           }
         />

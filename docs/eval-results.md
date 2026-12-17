@@ -176,3 +176,20 @@ Evidence (second run with the old config, all levels pooled):
 3. **`clockContentInliers` 190 -> 150** catches about 6 more copies in simulation, but that simulation used ground-truth clocks for pairs that OCR never read. It needs a real run before adopting.
 4. **Outcome labels.** copyB -> same-screen-details is 0/25. The copyB re-renders are near pixel-identical (h <= 3), so they are labelled same-image. Most cropped copyA, and all real crop copies, are labelled same-screen-details because cropping moves the hash. So the label reflects "near-identical pixels" versus "same content, edited or re-captured", not how the copy was made. Suggest UI wording along those lines rather than claiming provenance.
 5. **Missed copies** are mostly screenshot-of-screenshot with a border (c 180 to 213, h >= 10). The border shifts the status bar, so the clock crop (top 5%) cannot confirm them. The others are crop + resize/JPEG combinations at c 73 to 181. Detecting a uniform border and trimming it before fingerprinting would likely recover the first group.
+
+## Milestone 2 fix: trimmed hash-only flags need feature support
+
+Run 4 showed a new false-flag pattern after the border trim: `p08v07_a` (bordered copy of `p08v07`) trimmed to a crop whose whole-image hash has distance 0 to `p02v11`, `p02v11_a` and `p02v11_b` (a different post with the same layout), with only 33-71 content inliers, so the hash alone flagged them at every level.
+
+Rule (`decide()`, `trimmedHashMinInliers` in `src/engine/config.ts`): when either image was border-trimmed, the hash flag also needs content inliers >= 120 and strip spread >= 6 (`minStripSpread`). Untrimmed pairs are unchanged. In run 4 the weakest true trimmed hash catch had 166 inliers and the collisions had at most 71.
+
+Checked with `npx tsx scripts/eval-subset.ts` (cached fingerprints from eval/out/cache, compared against eval/out/report.json run 4): all 390 synthetic pairs involving the 4 trimmed images (p01v11_a, p04v01_a, p01v05_a, p08v07_a) and all 595 real-set pairs, at all 4 levels (3,940 pairs, no OCR needed):
+
+| | count |
+|---|---|
+| false flags removed | 12 (p08v07_a vs p02v11 / p02v11_a / p02v11_b, x 4 levels) |
+| false flags added | 0 |
+| catches lost | 0 |
+| real-set changes | 0 |
+
+The full 5,000-pair eval was not re-run; the rule only removes hash flags on trimmed pairs, and every trimmed pair was re-checked.

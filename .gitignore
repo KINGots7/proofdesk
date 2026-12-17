@@ -27,3 +27,7 @@ coverage/
 # python
 __pycache__/
 *.pyc
+
+# tesseract.js worker/core copied from node_modules by scripts/copy-tesseract.mjs (prebuild/predev)
+public/tesseract/worker.min.js
+public/tesseract/tesseract-core*
