@@ -6,7 +6,9 @@ export default function Home() {
         Review contributor proof screenshots for Web3 campaigns and flag duplicate or stolen proofs. The duplicate
         check runs in your browser (OpenCV compiled to WebAssembly plus perceptual hashes); no AI is involved.
       </p>
-      <p>Campaign review UI coming next.</p>
+      <p>
+        <a href="/review">Open the review demo</a> (synthetic screenshots, fake submitters).
+      </p>
     </main>
   );
 }

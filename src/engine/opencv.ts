@@ -10,8 +10,9 @@ let cvInstance: CV | null = null;
 let loading: Promise<CV> | null = null;
 
 async function load(): Promise<CV> {
-  const mod: CV = await import("@techstark/opencv-js");
-  let cv: CV = mod?.default ?? mod;
+  const { opencvExport } = await import("./opencv-module");
+  const mod: CV = opencvExport;
+  let cv: CV = mod?.default && !mod.Mat ? mod.default : mod;
   if (cv && typeof cv.then === "function") cv = await cv;
   if (!cv.Mat) {
     await new Promise<void>((resolve) => {

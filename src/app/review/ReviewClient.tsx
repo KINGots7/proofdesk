@@ -1,0 +1,367 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { loadImageFromBlob } from "@/engine/browser";
+import { compare, DEFAULT_CONFIG, fingerprint, init, type CompareResult, type Fingerprint, type Outcome } from "@/engine/index";
+import { DEFAULT_PAIR_ID, DEMO_PAIRS, type DemoPair, type DemoSubmission } from "./demo-data";
+
+const REGION_COLORS = ["#e5484d", "#0090ff", "#30a46c", "#f76b15", "#8e4ec6", "#d6409f", "#12a594", "#ffb224"];
+
+const OUTCOME_LABEL: Record<Outcome, string> = {
+  "same-image": "Same image",
+  "same-screen-details": "Same screen details",
+  "not-duplicate": "Not a duplicate",
+};
+const OUTCOME_COLOR: Record<Outcome, string> = {
+  "same-image": "#c62a2f",
+  "same-screen-details": "#c25400",
+  "not-duplicate": "#2b7a4b",
+};
+
+// Fingerprints are computed once per image (client-side) and reused across pairs.
+const fpCache = new Map<string, Promise<Fingerprint>>();
+function fingerprintOf(sub: DemoSubmission): Promise<Fingerprint> {
+  let p = fpCache.get(sub.id);
+  if (!p) {
+    p = (async () => {
+      await init();
+      const res = await fetch(sub.src);
+      if (!res.ok) throw new Error(`Could not load ${sub.src}`);
+      return fingerprint(await loadImageFromBlob(await res.blob()));
+    })();
+    fpCache.set(sub.id, p);
+  }
+  return p;
+}
+
+async function comparePair(pair: DemoPair): Promise<CompareResult> {
+  const [a, b] = await Promise.all([fingerprintOf(pair.a), fingerprintOf(pair.b)]);
+  // Clock OCR (tesseract) is not run in this offline demo; compare() reports needsClock if it would matter.
+  return compare(a, b);
+}
+
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleString("en-GB", {
+    timeZone: "UTC",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }) + " UTC";
+}
+
+function OutcomeBadge({ outcome }: { outcome: Outcome }) {
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        padding: "2px 10px",
+        borderRadius: 999,
+        fontSize: 13,
+        fontWeight: 600,
+        color: "#fff",
+        background: OUTCOME_COLOR[outcome],
+      }}
+    >
+      {OUTCOME_LABEL[outcome]}
+    </span>
+  );
+}
+
+function ImageWithOverlay({
+  sub,
+  label,
+  side,
+  result,
+}: {
+  sub: DemoSubmission;
+  label: string;
+  side: "a" | "b";
+  result: CompareResult | null;
+}) {
+  const dims = result ? (side === "a" ? result.imageA : result.imageB) : null;
+  const points = result ? result.matches[side] : [];
+  const regions = result ? result.matches.regions : [];
+  return (
+    <figure style={{ margin: 0, width: 300 }}>
+      <figcaption style={{ marginBottom: 8, fontSize: 14, lineHeight: 1.4 }}>
+        <div style={{ fontSize: 12, color: "#6b7280", textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</div>
+        <div style={{ fontWeight: 600 }}>
+          {sub.name} <span style={{ fontWeight: 400, color: "#4b5563" }}>{sub.handle}</span>
+        </div>
+        <div style={{ color: "#4b5563" }}>Submitted {fmtTime(sub.submittedAt)}</div>
+      </figcaption>
+      <div style={{ position: "relative", border: "1px solid #d1d5db", borderRadius: 6, lineHeight: 0 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={sub.src} alt={`Proof screenshot from ${sub.handle}`} style={{ width: "100%", height: "auto", display: "block", borderRadius: 6 }} />
+        {dims && (
+          <svg
+            data-testid={`overlay-${side}`}
+            viewBox={`0 0 ${dims.width} ${dims.height}`}
+            preserveAspectRatio="none"
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible" }}
+          >
+            {points.map((p, i) => (
+              <circle key={`p${i}`} cx={p.x} cy={p.y} r={3} fill="#facc15" fillOpacity={0.85} />
+            ))}
+            {regions.map((r, i) => {
+              const c = REGION_COLORS[i % REGION_COLORS.length];
+              const reg = r[side];
+              return (
+                <g key={`r${i}`}>
+                  <circle
+                    cx={reg.center.x}
+                    cy={reg.center.y}
+                    r={Math.max(reg.radius, 24)}
+                    fill="none"
+                    stroke={c}
+                    strokeWidth={3}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <text
+                    x={reg.center.x + Math.max(reg.radius, 24) * 0.72}
+                    y={reg.center.y - Math.max(reg.radius, 24) * 0.72}
+                    fontSize={dims.width / 18}
+                    fontWeight={700}
+                    fill={c}
+                    stroke="#fff"
+                    strokeWidth={dims.width / 160}
+                    paintOrder="stroke"
+                  >
+                    {i + 1}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
+      </div>
+    </figure>
+  );
+}
+
+function Signal({ name, value, hit, note }: { name: string; value: string; hit: boolean; note: string }) {
+  return (
+    <tr>
+      <td style={{ padding: "6px 8px", fontWeight: 500 }}>{name}</td>
+      <td style={{ padding: "6px 8px", fontVariantNumeric: "tabular-nums" }}>{value}</td>
+      <td style={{ padding: "6px 8px" }}>
+        <span style={{ color: hit ? "#c62a2f" : "#6b7280", fontWeight: hit ? 600 : 400 }}>{hit ? "● matched" : "○ no"}</span>
+      </td>
+      <td style={{ padding: "6px 8px", color: "#6b7280", fontSize: 12 }}>{note}</td>
+    </tr>
+  );
+}
+
+function SignalsTable({ r }: { r: CompareResult }) {
+  const cfg = DEFAULT_CONFIG;
+  const m = r.metrics;
+  const hashHit = r.flags.includes("hash") || r.flags.includes("hash+content");
+  const contentHit = r.flags.some((f) => f !== "hash");
+  const clockText =
+    m.clockA === undefined || m.clockB === undefined
+      ? "not read"
+      : `${m.clockA ?? "?"} vs ${m.clockB ?? "?"}`;
+  return (
+    <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>
+      <thead>
+        <tr style={{ textAlign: "left", color: "#6b7280", fontSize: 12, borderBottom: "1px solid #e5e7eb" }}>
+          <th style={{ padding: "4px 8px" }}>Signal</th>
+          <th style={{ padding: "4px 8px" }}>Value</th>
+          <th style={{ padding: "4px 8px" }}>Matched</th>
+          <th style={{ padding: "4px 8px" }}>Rule</th>
+        </tr>
+      </thead>
+      <tbody>
+        <Signal
+          name="Hash distance"
+          value={`${m.hashDistance} (pHash ${m.phashDistance}, dHash ${m.dhashDistance})`}
+          hit={hashHit}
+          note={`≤ ${cfg.hashSame} = same image`}
+        />
+        <Signal
+          name="Content inliers"
+          value={`${m.contentInliers} of ${m.goodMatches} matches`}
+          hit={contentHit}
+          note={`≥ ${cfg.contentMatch} (≥ ${cfg.hashContentInliers} if hash ≤ ${cfg.hashNear})`}
+        />
+        <Signal
+          name="Strip spread"
+          value={`${m.stripSpread} / 10 strips`}
+          hit={contentHit && m.stripSpread >= cfg.minStripSpread}
+          note={`≥ ${cfg.minStripSpread} needed`}
+        />
+        <Signal
+          name="Status-bar clock"
+          value={clockText}
+          hit={r.flags.includes("content+clock")}
+          note={r.needsClock ? "would decide this pair (OCR off in demo)" : "tie-breaker only"}
+        />
+      </tbody>
+    </table>
+  );
+}
+
+export default function ReviewClient() {
+  const [pairId, setPairId] = useState(DEFAULT_PAIR_ID);
+  const pair = useMemo(() => DEMO_PAIRS.find((p) => p.id === pairId) ?? DEMO_PAIRS[0]!, [pairId]);
+  const [results, setResults] = useState<Record<string, CompareResult>>({});
+  const [error, setError] = useState<string | null>(null);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    (async () => {
+      try {
+        // Selected pair first so the main view appears quickly, then the rest of the queue.
+        const order = [pair, ...DEMO_PAIRS.filter((p) => p.id !== pair.id)];
+        for (const p of order) {
+          const r = await comparePair(p);
+          setResults((prev) => ({ ...prev, [p.id]: r }));
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+  }, [pair]);
+
+  const result = results[pair.id] ?? null;
+
+  return (
+    <main
+      data-ready={result ? "true" : "false"}
+      style={{ maxWidth: 1360, margin: "0 auto", padding: "20px 28px", color: "#111827", fontSize: 14 }}
+    >
+      <header style={{ display: "flex", alignItems: "baseline", gap: 16, marginBottom: 16, flexWrap: "wrap" }}>
+        <h1 style={{ margin: 0, fontSize: 22 }}>ProofDesk · Review</h1>
+        <span style={{ color: "#6b7280" }}>Demo campaign · synthetic screenshots, fake submitters</span>
+        <label style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
+          Pair
+          <select
+            value={pairId}
+            onChange={(e) => setPairId(e.target.value)}
+            style={{ padding: "4px 8px", fontSize: 14, borderRadius: 6, border: "1px solid #d1d5db" }}
+          >
+            {DEMO_PAIRS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.a.id} vs {p.b.id} — {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
+
+      {error && <p style={{ color: "#c62a2f" }}>Engine error: {error}</p>}
+
+      <section style={{ display: "flex", gap: 28, alignItems: "flex-start" }}>
+        <div style={{ display: "flex", gap: 20 }}>
+          <ImageWithOverlay sub={pair.a} label="Submission A" side="a" result={result} />
+          <ImageWithOverlay sub={pair.b} label="Submission B" side="b" result={result} />
+        </div>
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {!result ? (
+            <p style={{ color: "#6b7280" }}>Running duplicate check in your browser…</p>
+          ) : (
+            <>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
+                <OutcomeBadge outcome={result.outcome} />
+                <span style={{ color: "#4b5563" }}>
+                  {result.isDuplicate ? "Flagged for review" : "Not flagged"}
+                  {result.flags.length > 0 && ` · flags: ${result.flags.join(", ")}`}
+                </span>
+              </div>
+              <p style={{ margin: "6px 0 14px", color: "#4b5563", fontSize: 13 }}>
+                Both submissions are shown with their submit times. The engine only says the two proofs match; it does
+                not tell who took the original screenshot. Check both contributors before deciding.
+              </p>
+
+              <h2 style={{ fontSize: 15, margin: "12px 0 6px" }}>Why</h2>
+              <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.5 }}>
+                {result.reasons.map((r, i) => (
+                  <li key={i} style={{ color: r.flagged ? "#111827" : "#6b7280", fontWeight: r.flagged ? 600 : 400 }}>
+                    {r.text}
+                  </li>
+                ))}
+              </ul>
+
+              <h2 style={{ fontSize: 15, margin: "16px 0 6px" }}>Signals</h2>
+              <SignalsTable r={result} />
+
+              <h2 style={{ fontSize: 15, margin: "16px 0 6px" }}>Matched areas</h2>
+              {result.matches.regions.length === 0 ? (
+                <p style={{ color: "#6b7280", margin: 0 }}>No matching areas.</p>
+              ) : (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
+                  {result.matches.regions.map((reg, i) => (
+                    <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <span
+                        style={{
+                          width: 12,
+                          height: 12,
+                          borderRadius: 999,
+                          border: `3px solid ${REGION_COLORS[i % REGION_COLORS.length]}`,
+                        }}
+                      />
+                      Area {i + 1}: {reg.count} matches
+                    </span>
+                  ))}
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#6b7280" }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 999, background: "#facc15" }} />
+                    {result.matches.a.length} inlier points
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+
+          <h2 style={{ fontSize: 15, margin: "22px 0 6px" }}>Review queue</h2>
+          <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
+            <thead>
+              <tr style={{ textAlign: "left", color: "#6b7280", fontSize: 12, borderBottom: "1px solid #e5e7eb" }}>
+                <th style={{ padding: "4px 6px" }}>Pair</th>
+                <th style={{ padding: "4px 6px" }}>Submitters</th>
+                <th style={{ padding: "4px 6px" }}>Outcome</th>
+                <th style={{ padding: "4px 6px" }}>Hash</th>
+                <th style={{ padding: "4px 6px" }}>Inliers</th>
+                <th style={{ padding: "4px 6px" }}>Spread</th>
+              </tr>
+            </thead>
+            <tbody>
+              {DEMO_PAIRS.map((p) => {
+                const r = results[p.id];
+                const active = p.id === pair.id;
+                return (
+                  <tr
+                    key={p.id}
+                    onClick={() => setPairId(p.id)}
+                    style={{ cursor: "pointer", background: active ? "#eef2ff" : undefined, borderBottom: "1px solid #f3f4f6" }}
+                  >
+                    <td style={{ padding: "5px 6px", whiteSpace: "nowrap" }}>
+                      {p.a.id} · {p.b.id}
+                    </td>
+                    <td style={{ padding: "5px 6px" }}>
+                      {p.a.handle}, {p.b.handle}
+                    </td>
+                    <td style={{ padding: "5px 6px" }}>
+                      {r ? (
+                        <span style={{ color: OUTCOME_COLOR[r.outcome], fontWeight: 600 }}>{OUTCOME_LABEL[r.outcome]}</span>
+                      ) : (
+                        <span style={{ color: "#9ca3af" }}>checking…</span>
+                      )}
+                    </td>
+                    <td style={{ padding: "5px 6px" }}>{r?.metrics.hashDistance ?? ""}</td>
+                    <td style={{ padding: "5px 6px" }}>{r?.metrics.contentInliers ?? ""}</td>
+                    <td style={{ padding: "5px 6px" }}>{r ? `${r.metrics.stripSpread}/10` : ""}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  );
+}
