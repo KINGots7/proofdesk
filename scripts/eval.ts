@@ -2,7 +2,10 @@
  * ProofDesk evaluation harness: synthetic dataset (eval/synthetic, committed) + private real screenshots
  * (eval/private, never committed), at four compression levels, using the shipping engine (src/engine).
  *
- *   npm run eval:all [-- --levels delivered,double] [--datasets synthetic,real] [--no-ocr]
+ *   npm run eval:all [-- --levels delivered,double] [--datasets synthetic,real,samepost] [--no-ocr] [--out file.json]
+ *
+ * Datasets: synthetic (eval/synthetic), real (eval/private), samepost (eval/samepost, Phase 1 test set: many people
+ * screenshotting the same post; only pairs within the same post are compared).
  *
  * - Each level is applied to every image with sharp, each image is fingerprinted ONCE per level and the
  *   fingerprints (plus lazily read status-bar clocks) are cached in eval/out/cache/ so reruns are fast.
@@ -47,6 +50,8 @@ function arg(name: string): string | undefined {
 }
 const levels = (arg("levels")?.split(",") ?? [...LEVELS]) as Level[];
 const datasets = arg("datasets")?.split(",") ?? ["synthetic", "real"];
+/** Where to write the per-pair report (default eval/out/report.json). */
+const outFile = arg("out") ?? join(OUT, "report.json");
 const useOcr = !process.argv.includes("--no-ocr");
 /** Rebuild summaries and docs/eval-results.md from the rows in eval/out/report.json without comparing again. */
 const fromReport = process.argv.includes("--from-report");
@@ -94,13 +99,13 @@ type Item = {
 type PairKind = "copyA" | "copyB" | "sibling" | "samePost" | "wrongOriginal" | "unrelated";
 const POSITIVE: PairKind[] = ["copyA", "copyB", "sibling"];
 
-function syntheticItems(): Item[] {
-  const labels = JSON.parse(readFileSync("eval/synthetic/labels.json", "utf8")) as {
+function syntheticItems(root = "eval/synthetic"): Item[] {
+  const labels = JSON.parse(readFileSync(join(root, "labels.json"), "utf8")) as {
     images: Array<{ id: string; file: string; kind: Item["kind"]; post: string; source: string | null; transform: string | null }>;
   };
   return labels.images.map((l) => ({
     id: l.id,
-    file: join("eval/synthetic", l.file),
+    file: join(root, l.file),
     kind: l.kind,
     src: l.source ?? l.id,
     group: l.post,
@@ -239,6 +244,8 @@ type Row = {
   ocr: boolean;
   /** Feature flags dropped by the clock-mismatch veto (milestone 1.5). */
   vetoed?: string[];
+  /** Phase 1 verdict: likely-copy | needs-a-look | not-flagged. */
+  verdict?: CompareResult["verdict"];
   /** Whether a uniform border was trimmed from image A / B. */
   trimA?: boolean;
   trimB?: boolean;
@@ -284,9 +291,10 @@ async function evalLevel(ds: string, items: Item[], level: Level, reader?: Tesse
     }
   };
 
-  // pair list
+  // pair list (the same-post set only compares images of the same post)
   const all: Array<[Item, Item]> = [];
-  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) all.push([items[i]!, items[j]!]);
+  for (let i = 0; i < items.length; i++)
+    for (let j = i + 1; j < items.length; j++) if (ds !== "samepost" || items[i]!.group === items[j]!.group) all.push([items[i]!, items[j]!]);
   let pairs = all;
   let mode = "all pairs";
   const rows: Row[] = [];
@@ -333,6 +341,7 @@ async function evalLevel(ds: string, items: Item[], level: Level, reader?: Tesse
       clockEq: m.clockEq,
       ocr,
       vetoed: r.vetoedFlags,
+      verdict: r.verdict,
       trimA: m.trimmedA,
       trimB: m.trimmedB,
       ns: { outcome: ns.outcome, flags: ns.flags },
@@ -343,7 +352,7 @@ async function evalLevel(ds: string, items: Item[], level: Level, reader?: Tesse
   const probe = Math.min(40, pairs.length);
   for (let k = 0; k < probe; k++) await run(...pairs[k]!);
   const estimate = (compareMs / Math.max(1, nCompared)) * pairs.length;
-  if (estimate > BUDGET_MS_PER_LEVEL) {
+  if (estimate > BUDGET_MS_PER_LEVEL && ds !== "samepost") {
     const rand = mulberry32(20261217);
     const done = new Set(rows.map((r) => `${r.a}|${r.b}`));
     const labelled = all.filter(([a, b]) => pairKind(a, b) !== "unrelated");
@@ -402,7 +411,7 @@ function summarise(rows: Row[], useNs = false) {
         else L.ids.push(`${id}:${useNs ? r.ns.outcome : r.outcome}`);
       }
     } else {
-      for (const key of [r.kind, r.sub, "all"]) {
+      for (const key of new Set([r.kind, r.sub, "all"])) {
         const f = (ffBy[key] ??= frac());
         f.n++;
         if (d) {
@@ -459,7 +468,7 @@ function clockStats(rows: Row[]) {
 function mdDataset(ds: string, items: Item[], results: LevelResult[], summaries: Record<string, ReturnType<typeof analyse>>) {
   const L: string[] = [];
   const kinds = [...new Set(results.flatMap((r) => r.rows.filter((x) => !x.expectDup).map((x) => x.sub)))];
-  L.push(`## ${ds === "synthetic" ? "Synthetic dataset (eval/synthetic, 100 fake screenshots)" : "Real screenshots (eval/private, not committed)"}`);
+  L.push(`## ${ds === "synthetic" ? "Synthetic dataset (eval/synthetic, 100 fake screenshots)" : ds === "samepost" ? "Same-post set (eval/samepost, Phase 1 test set)" : "Real screenshots (eval/private, not committed)"}`);
   L.push("");
   const cnt = (k: string) => items.filter((i) => i.kind === k).length;
   L.push(`Images: ${cnt("original")} originals, ${cnt("copyA")} copyA, ${cnt("copyB")} copyB. Pairs per level: ${results.map((r) => `${r.level} ${r.pairs} (${r.mode}, ${r.msPerCompare.toFixed(0)} ms/compare)`).join("; ")}.`);
@@ -473,6 +482,18 @@ function mdDataset(ds: string, items: Item[], results: LevelResult[], summaries:
     L.push(`| ${r.level} | ${pct(s.catch.copyA!)} | ${pct(s.catch.copyB!)} | ${pct(s.catch.all!)} | ${pct(s.catch.sibling!)} | ${kinds.map((k) => pct(s.falseFlags[k] ?? frac())).join(" | ")} | ${pct(s.falseFlags.all!)} |`);
   }
   L.push("");
+  L.push("### Phase 1 verdicts (all pairs of this dataset; tuning / held-out split in docs/eval-results.md, Phase 1 section)");
+  L.push("");
+  L.push("Caught = \"Likely copy\" + \"Needs a look\". Copies = copyA + copyB vs their own original. Honest = every pair that is not a copy of the same screen.");
+  L.push("");
+  L.push("| Level | copies: Likely copy | copies: Needs a look | copies caught (both) | siblings caught (both) | honest: Likely copy | honest: Needs a look | honest Likely-copy pairs |");
+  L.push("|---|---|---|---|---|---|---|---|");
+  const vf = (k: number, n: number) => (n ? `${k}/${n} (${((100 * k) / n).toFixed(1)}%)` : "-");
+  for (const r of results) {
+    const v = summaries[r.level]!.verdicts;
+    L.push(`| ${r.level} | ${vf(v.copies.likely, v.copies.n)} | ${vf(v.copies.look, v.copies.n)} | ${vf(v.copies.likely + v.copies.look, v.copies.n)} | ${vf(v.siblings.likely + v.siblings.look, v.siblings.n)} | ${vf(v.honest.likely, v.honest.n)} | ${vf(v.honest.look, v.honest.n)} | ${v.honestLikelyIds.join(", ") || "none"} |`);
+  }
+  L.push("");
   L.push("### Outcome label accuracy and clock tie-breaker");
   L.push("");
   L.push("| Level | copyA -> same-image | copyB -> same-screen-details | pairs in clock band (spread ok, 190 <= c < 220) | content+clock flags | flags decided by clock only |");
@@ -484,7 +505,7 @@ function mdDataset(ds: string, items: Item[], results: LevelResult[], summaries:
   L.push("");
   L.push("### Milestone 1.5: clock-mismatch veto and border trim");
   L.push("");
-  L.push("Veto = both status-bar clocks read with OCR confidence >= " + DEFAULT_CONFIG.clockVetoMinConfidence + " and different, no hash flag, no border trimmed: feature flags are dropped. Trimmed = images where a uniform border / re-frame was detected and trimmed before fingerprinting.");
+  L.push("Veto = both status-bar clocks read with OCR confidence >= " + DEFAULT_CONFIG.clockVetoMinConfidence + " and different, no hash flag, no border trimmed: feature flags are removed from the outcome (since Phase 1 the verdict is then \"Needs a look\", not cleared). Trimmed = images where a uniform border / re-frame was detected and trimmed before fingerprinting.");
   L.push("");
   L.push("| Level | images trimmed | pairs changed by the veto | of which honest (false flags removed) | of which copies (catches lost) |");
   L.push("|---|---|---|---|---|");
@@ -496,16 +517,18 @@ function mdDataset(ds: string, items: Item[], results: LevelResult[], summaries:
   L.push("");
   const prev = run3Summary(ds);
   if (prev) {
-    L.push("### Run 3 (before milestone 1.5) vs this run");
+    L.push("### Run 5 (before Phase 1) vs this run");
     L.push("");
-    L.push("Run 3 numbers from eval/out/report-run3.json (same data, same levels; engine before the clock veto and border trim).");
+    L.push("Run 5 numbers from eval/out/report-run5.json (same data, same levels; before Phase 1, a clock mismatch cleared feature flags). \"Flagged\" = the old single level (outcome not not-duplicate). Now: the same outcome-based count (flag thresholds unchanged), and the Phase 1 verdicts.");
     L.push("");
-    L.push("| Level | all copies, run 3 | all copies, now | sibling copies, run 3 | sibling copies, now | false flags (all honest), run 3 | false flags, now |");
-    L.push("|---|---|---|---|---|---|---|");
+    L.push("| Level | copies flagged, run 5 | copies flagged (outcome), now | copies caught (Likely + Needs a look), now | honest flagged, run 5 | honest flagged (outcome), now | honest Likely + Needs a look, now | honest Likely copy, now |");
+    L.push("|---|---|---|---|---|---|---|---|");
+    const vf = (k: number, n: number) => (n ? `${k}/${n} (${((100 * k) / n).toFixed(1)}%)` : "-");
     for (const r of results) {
       const s = summaries[r.level]!.withSpread;
+      const v = summaries[r.level]!.verdicts;
       const p = prev[r.level];
-      L.push(`| ${r.level} | ${p ? pct(p.catch.all!) : "-"} | ${pct(s.catch.all!)} | ${p ? pct(p.catch.sibling!) : "-"} | ${pct(s.catch.sibling!)} | ${p ? pct(p.falseFlags.all!) : "-"} | ${pct(s.falseFlags.all!)} |`);
+      L.push(`| ${r.level} | ${p ? pct(p.catch.all!) : "-"} | ${pct(s.catch.all!)} | ${vf(v.copies.likely + v.copies.look, v.copies.n)} | ${p ? pct(p.falseFlags.all!) : "-"} | ${pct(s.falseFlags.all!)} | ${vf(v.honest.likely + v.honest.look, v.honest.n)} | ${vf(v.honest.likely, v.honest.n)} |`);
     }
     L.push("");
   }
@@ -548,12 +571,29 @@ function mdDataset(ds: string, items: Item[], results: LevelResult[], summaries:
   return L.join("\n");
 }
 
+/** Phase 1 verdict counts: copies (copyA + copyB vs own original), sibling copies, honest pairs. */
+function verdictStats(rows: Row[]) {
+  const count = (rs: Row[]) => ({
+    n: rs.length,
+    likely: rs.filter((r) => r.verdict === "likely-copy").length,
+    look: rs.filter((r) => r.verdict === "needs-a-look").length,
+  });
+  return {
+    copies: count(rows.filter((r) => r.kind === "copyA" || r.kind === "copyB")),
+    siblings: count(rows.filter((r) => r.kind === "sibling")),
+    honest: count(rows.filter((r) => !r.expectDup)),
+    honestSamePost: count(rows.filter((r) => r.kind === "samePost")),
+    honestLikelyIds: rows.filter((r) => !r.expectDup && r.verdict === "likely-copy").map((r) => `${r.a}|${r.b}`),
+    copiesMissedIds: rows.filter((r) => (r.kind === "copyA" || r.kind === "copyB") && r.verdict === "not-flagged").map((r) => `${r.a}|${r.b}`),
+  };
+}
+
 function analyse(rows: Row[]) {
-  return { withSpread: summarise(rows), noSpread: summarise(rows, true), spread: spreadStats(rows), clock: clockStats(rows) };
+  return { withSpread: summarise(rows), noSpread: summarise(rows, true), spread: spreadStats(rows), clock: clockStats(rows), verdicts: verdictStats(rows) };
 }
 
 // ---------------------------------------------------------------- run 3 comparison
-const RUN3 = join(OUT, "report-run3.json");
+const RUN3 = join(OUT, "report-run5.json");
 let run3: { datasets: Record<string, { levels: Record<string, { summary: { withSpread: ReturnType<typeof summarise> } }> }> } | null | undefined;
 function run3Summary(ds: string): Record<string, ReturnType<typeof summarise>> | null {
   if (run3 === undefined) run3 = existsSync(RUN3) ? JSON.parse(readFileSync(RUN3, "utf8")) : null;
@@ -584,7 +624,7 @@ async function main() {
   };
   const md: string[] = [];
   for (const ds of datasets) {
-    const items = ds === "synthetic" ? syntheticItems() : realItems();
+    const items = ds === "synthetic" ? syntheticItems() : ds === "samepost" ? (existsSync("eval/samepost/labels.json") ? syntheticItems("eval/samepost") : []) : realItems();
     if (!items.length) {
       log(`${ds}: no images, skipped`);
       continue;
@@ -605,10 +645,10 @@ async function main() {
     md.push(mdDataset(ds, items, results, summaries));
   }
   await reader?.terminate();
-  writeFileSync(join(OUT, "report.json"), JSON.stringify(report));
-  log(`wrote ${join(OUT, "report.json")}`);
+  writeFileSync(outFile, JSON.stringify(report));
+  log(`wrote ${outFile}`);
 
-  if (levels.length === LEVELS.length && datasets.includes("synthetic") && datasets.includes("real")) {
+  if (levels.length === LEVELS.length && datasets.includes("synthetic") && datasets.includes("real") && !arg("out")) {
     const old = existsSync(DOC) ? readFileSync(DOC, "utf8") : "";
     const manual = old.includes(MANUAL_MARK) ? old.slice(old.indexOf(MANUAL_MARK) + MANUAL_MARK.length) : "\n";
     const head = [

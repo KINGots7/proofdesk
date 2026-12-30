@@ -3,7 +3,7 @@ import { decodeOrb, fpSize, type DecodedOrb } from "./fingerprint";
 import { hammingHex } from "./hash";
 import { getCV } from "./opencv";
 import { clusterRegions } from "./regions";
-import type { CompareResult, FlagKind, Fingerprint, Outcome, Point, Reason } from "./types";
+import type { CompareResult, FlagKind, Fingerprint, Outcome, Point, Reason, Verdict } from "./types";
 
 export interface ContentMatch {
   goodMatches: number;
@@ -117,8 +117,9 @@ export function stripSpread(pointsA: Point[], heightA: number, config?: Partial<
 export interface Decision {
   outcome: Outcome;
   flags: FlagKind[];
-  /** Feature flags removed by the clock-mismatch veto (empty if the veto did not apply). */
+  /** Feature flags removed by the clock-mismatch rule (empty if it did not apply); the pair is then "needs-a-look". */
   vetoedFlags: FlagKind[];
+  verdict: Verdict;
   needsClock: boolean;
 }
 
@@ -136,9 +137,11 @@ export interface DecideInput {
 
 /**
  * The decision rule from the spike (final rule + strip-spread rule for feature-based flags), plus the
- * milestone-1.5 clock-mismatch veto: two different status-bar clocks read with high confidence mean two
- * different screens, so feature-based flags are dropped, unless the hash flags the pair (near-identical
- * image) or either image was re-framed (its status bar may not be the original one).
+ * clock-mismatch rule: two different status-bar clocks read with high confidence remove the feature-based flags
+ * from `flags`/`outcome`, unless the hash flags the pair (near-identical image) or either image was re-framed
+ * (its status bar may not be the original one). Since Phase 1 those pairs are NOT cleared: the verdict is
+ * "needs-a-look" (a clock is easy to edit on a stolen proof), and the reviewer sees why.
+ * Verdict: any surviving flag -> "likely-copy" if the match is very strong (config likely*), else "needs-a-look".
  */
 export function decide(m: DecideInput, config?: Partial<EngineConfig>): Decision {
   const cfg = resolveConfig(config);
@@ -164,7 +167,50 @@ export function decide(m: DecideInput, config?: Partial<EngineConfig>): Decision
   // Clocks matter if they could add a flag (tie-breaker band) or veto a feature flag.
   const vetoPossible = !hashFlag && !m.trimmed && flags.length > 0;
   const needsClock = !m.clocksKnown && (inClockBand || vetoPossible);
-  return { outcome, flags, vetoedFlags, needsClock };
+  const veryStrong = spreadOk && (c >= cfg.likelyContentInliers || (h <= cfg.likelyHashMax && c >= cfg.likelyHashContentInliers));
+  const verdict: Verdict = flags.length > 0 ? (veryStrong ? "likely-copy" : "needs-a-look") : vetoedFlags.length > 0 ? "needs-a-look" : "not-flagged";
+  return { outcome, flags, vetoedFlags, verdict, needsClock };
+}
+
+export interface EvidenceInput {
+  hashDistance: number;
+  contentInliers: number;
+  stripSpread: number;
+  clockA: string | null | undefined;
+  clockB: string | null | undefined;
+  /** Both clocks read with high OCR confidence and different. */
+  clockMismatch: boolean;
+  /** Feature flags were downgraded by the clock-mismatch rule. */
+  clockDowngraded: boolean;
+  trimmedA: boolean;
+  trimmedB: boolean;
+}
+
+/**
+ * Measured evidence for reviewers, strongest first. Only things the engine measured: hash distance, feature
+ * matches, strips, clocks read by OCR, border trim. Never how or why a copy was made.
+ */
+export function evidenceFor(e: EvidenceInput, config?: Partial<EngineConfig>): string[] {
+  const cfg = resolveConfig(config);
+  const out: string[] = [];
+  const h = e.hashDistance;
+  if (h <= cfg.hashSame) out.push(`near-identical image hash (distance ${h} of 64)`);
+  if (e.contentInliers > 0) {
+    out.push(`${e.contentInliers} matching features`);
+    out.push(`matching areas: ${e.stripSpread} of ${cfg.strips} strips`);
+  }
+  if (h > cfg.hashSame && h <= cfg.hashNear) out.push(`similar image hash (distance ${h} of 64)`);
+  if (e.clockA && e.clockB) {
+    if (e.clockA === e.clockB) out.push(`same status-bar clock ${e.clockA}`);
+    else if (e.clockDowngraded) out.push(`different status-bar clocks ${e.clockA} vs ${e.clockB} (feature match kept for review)`);
+    else if (e.clockMismatch) out.push(`different status-bar clocks ${e.clockA} vs ${e.clockB}`);
+    else out.push(`different status-bar clocks ${e.clockA} vs ${e.clockB} (low OCR confidence)`);
+  }
+  if (e.trimmedA || e.trimmedB) {
+    const which = e.trimmedA && e.trimmedB ? "both images" : e.trimmedA ? "the earlier image" : "the later image";
+    out.push(`uniform border trimmed from ${which} before comparing`);
+  }
+  return out;
 }
 
 export interface CompareOptions {
@@ -226,7 +272,7 @@ export function compare(fpA: Fingerprint, fpB: Fingerprint, options: CompareOpti
       reasons.push({
         kind: "info-spread",
         flagged: false,
-        text: `${c} matching visual features, but only in ${s} of ${cfg.strips} screen strips (need ${cfg.minStripSpread}); likely a shared app layout, not a copy`,
+        text: `${c} matching visual features, but only in ${s} of ${cfg.strips} screen strips (need ${cfg.minStripSpread})`,
       });
     } else {
       reasons.push({ kind: "info-content", flagged: false, text: `${featureText} (not enough to flag)` });
@@ -235,7 +281,7 @@ export function compare(fpA: Fingerprint, fpB: Fingerprint, options: CompareOpti
   if (d.vetoedFlags.length > 0) {
     // the feature reasons above stay for context but are marked as not flagging
     for (const r of reasons) if (d.vetoedFlags.includes(r.kind as FlagKind)) r.flagged = false;
-    reasons.push({ kind: "clock-veto", flagged: false, text: `Different status-bar clocks ${clockA} vs ${clockB}, so not the same screen` });
+    reasons.push({ kind: "clock-veto", flagged: false, text: `Different status-bar clocks ${clockA} vs ${clockB}: feature match kept for review` });
   } else if (clockA && clockB) {
     reasons.push({
       kind: "info-clock",
@@ -255,9 +301,12 @@ export function compare(fpA: Fingerprint, fpB: Fingerprint, options: CompareOpti
   const ptsA = match.a.map((p) => shift(p, offA));
   const ptsB = match.b.map((p) => shift(p, offB));
   const round = (p: Point): Point => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 });
+  const evidence = evidenceFor({ hashDistance: h, contentInliers: c, stripSpread: s, clockA, clockB, clockMismatch, clockDowngraded: d.vetoedFlags.length > 0, trimmedA, trimmedB }, cfg);
   return {
     outcome: d.outcome,
     isDuplicate: d.outcome !== "not-duplicate",
+    verdict: d.verdict,
+    evidence,
     flags: d.flags,
     reasons,
     metrics: {

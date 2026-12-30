@@ -40,6 +40,18 @@ export const DEFAULT_CONFIG = {
   hashContentInliers: 170,
   /** content inliers >= this and equal status-bar clocks -> 'content+clock'. */
   clockContentInliers: 190,
+  /**
+   * Phase 1 verdict levels. A flagged pair (any flag above, after the clock rule) is "likely-copy" only when the
+   * match is very strong, otherwise "needs-a-look". Very strong = strip spread >= minStripSpread and either
+   *   content inliers >= likelyContentInliers, or
+   *   hash distance <= likelyHashMax and content inliers >= likelyHashContentInliers.
+   * Chosen on the Phase 1 TUNING set only (docs/phase1-pass-marks.md, eval run 5 rows): the strongest honest tuning
+   * pair had 400 inliers (any hash) and 153 inliers at hash <= 2 (hash 3 honest pairs reached 381 inliers, so hash 3
+   * is not used); both thresholds sit about 25-30% above those. Frozen before the held-out evaluation.
+   */
+  likelyContentInliers: 500,
+  likelyHashMax: 2,
+  likelyHashContentInliers: 200,
   /** Max number of matched regions reported for the UI. */
   maxRegions: 4,
   /** Status-bar clock OCR crop. */
@@ -48,8 +60,9 @@ export const DEFAULT_CONFIG = {
   clockUpscale: 4,
   clockBorder: 40,
   /**
-   * Clock-mismatch veto (milestone 1.5): if both status-bar clocks are read with tesseract word confidence
-   * >= this (0-100) and they differ, a feature-based flag is dropped (the hash flag still wins).
+   * Clock-mismatch rule (milestone 1.5, changed in Phase 1): if both status-bar clocks are read with tesseract word
+   * confidence >= this (0-100) and they differ, feature-based flags are downgraded to "needs-a-look" (since Phase 1;
+   * they were dropped before, which let an edited clock clear a flag). The hash flag still wins.
    * Below this, a clock read is "low confidence" and never vetoes. tessdata_fast gives 90+ on clean digits.
    */
   clockVetoMinConfidence: 80,

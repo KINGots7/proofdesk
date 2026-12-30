@@ -62,6 +62,11 @@ export interface ClockReader {
 
 export type FlagKind = "hash" | "content-match" | "hash+content" | "content+clock";
 export type Outcome = "same-image" | "same-screen-details" | "not-duplicate";
+/**
+ * Phase 1 verdict shown to reviewers. "likely-copy" = very strong match (config: likely*), "needs-a-look" = any other
+ * flag, or feature flags downgraded by the clock-mismatch rule. "not-flagged" = no flag.
+ */
+export type Verdict = "likely-copy" | "needs-a-look" | "not-flagged";
 
 export interface Reason {
   /** A flag kind when this reason triggered a flag; otherwise an informational kind. */
@@ -84,8 +89,13 @@ export interface MatchRegion {
 }
 
 export interface CompareResult {
+  /** Internal hash-vs-feature outcome (kept for the eval). Reviewers see `verdict`. */
   outcome: Outcome;
+  /** outcome !== "not-duplicate": a flag survived the clock rule. Clock-downgraded pairs are false here but "needs-a-look". */
   isDuplicate: boolean;
+  verdict: Verdict;
+  /** Measured evidence only, strongest first, e.g. "matching areas: 8 of 10 strips", "same status-bar clock 2:14". */
+  evidence: string[];
   flags: FlagKind[];
   reasons: Reason[];
   metrics: {

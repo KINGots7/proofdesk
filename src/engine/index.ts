@@ -2,7 +2,7 @@
 export { init, isReady } from "./opencv";
 export { DEFAULT_CONFIG, resolveConfig, type EngineConfig } from "./config";
 export { fingerprint, parseFingerprint, fpSize } from "./fingerprint";
-export { compare, decide, matchContent, stripSpread, type CompareOptions, type DecideInput } from "./compare";
+export { compare, decide, evidenceFor, matchContent, stripSpread, type CompareOptions, type DecideInput, type EvidenceInput } from "./compare";
 export { compareImages, compareFingerprintsWithClock, readClockInto, toClockRead, type CompareImagesOptions } from "./analyze";
 export { detectBorder, cropImage, fingerprintedImage } from "./border";
 export { phash, dhash, hammingHex } from "./hash";

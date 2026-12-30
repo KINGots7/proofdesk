@@ -31,11 +31,17 @@ function addBorder(img: ImageDataLike, b: { top: number; bottom: number; left: n
 }
 
 describe("clock-mismatch veto (decide)", () => {
-  it("different high-confidence clocks veto a feature flag", () => {
+  it("different high-confidence clocks remove the feature flag from the outcome but keep the pair as needs-a-look", () => {
     const d = decide({ ...featurePair, clockMismatch: true });
     expect(d.outcome).toBe("not-duplicate");
     expect(d.flags).toEqual([]);
     expect(d.vetoedFlags).toContain("content-match");
+    expect(d.verdict).toBe("needs-a-look");
+  });
+  it("a very strong feature match with different clocks is still only needs-a-look (an edited clock cannot clear it, nor keep it at likely-copy)", () => {
+    const d = decide({ ...featurePair, contentInliers: 900, clockMismatch: true });
+    expect(d.verdict).toBe("needs-a-look");
+    expect(decide({ ...featurePair, contentInliers: 900, clockMismatch: false }).verdict).toBe("likely-copy");
   });
   it("same clocks: no veto", () => {
     const d = decide({ ...featurePair, clockEq: true, clockMismatch: false });
@@ -78,13 +84,15 @@ describe("clock-mismatch veto (compare)", () => {
     expect(r.flags).not.toContain("hash");
     expect(r.needsClock).toBe(true); // a veto could overturn it
   });
-  it("different clocks, both high confidence: vetoed, with a readable reason", () => {
+  it("different clocks, both high confidence: downgraded to needs-a-look (not cleared), with a readable reason", () => {
     const r = compare(fpA, fpB, clocks("9:55", HIGH, "9:57", HIGH));
     expect(r.outcome).toBe("not-duplicate");
     expect(r.isDuplicate).toBe(false);
+    expect(r.verdict).toBe("needs-a-look");
     expect(r.metrics.clockMismatch).toBe(true);
     expect(r.vetoedFlags).toContain("content-match");
-    expect(r.reasons.find((x) => x.kind === "clock-veto")?.text).toBe("Different status-bar clocks 9:55 vs 9:57, so not the same screen");
+    expect(r.reasons.find((x) => x.kind === "clock-veto")?.text).toBe("Different status-bar clocks 9:55 vs 9:57: feature match kept for review");
+    expect(r.evidence).toContain("different status-bar clocks 9:55 vs 9:57 (feature match kept for review)");
     expect(r.reasons.every((x) => !x.flagged)).toBe(true);
   });
   it("same clocks: no veto", () => {
