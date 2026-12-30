@@ -18,7 +18,13 @@ Output: eval/synthetic/images/*.jpg (JPEG q90) and eval/synthetic/labels.json.
 
 Usage (Playwright + Pillow; Chrome at /usr/bin/google-chrome):
   /workspace/proofdesk-spike/.venv/bin/python eval/generator/generate.py
+  /workspace/proofdesk-spike/.venv/bin/python eval/generator/generate.py --samepost   # Phase 1 same-post test set
+
+--samepost writes eval/samepost/ instead (see main_samepost): the hardest honest case, many people screenshotting
+the SAME post on similar phones at about the same time, with a few copies mixed in. It never touches eval/synthetic.
 """
+import hashlib
+import sys
 import io
 import json
 import random
@@ -409,5 +415,116 @@ def main():
     print(f"images: {len(labels)} {meta['counts']}  total {total / 1e6:.1f} MB")
 
 
+# ---------------- Phase 1 same-post set ----------------
+SP_SEED = 20261230
+SP_DIR = REPO / "eval" / "samepost"
+SP_POSTS = [0, 3, 4, 7, 8]          # indices into POSTS (media and text-only posts)
+SP_DEVICE = ["ios", "ios", "android", "ios", "android-l"]  # one phone model per post: "similar phones"
+SP_PEOPLE = 40                      # honest people per post
+SP_COPYA = 4                        # copyA per post (file transforms of an original)
+SP_COPYB = ["badge", "scroll", "counts", "scale"]  # re-rendered copies per post
+SP_CLOCK_EDITS = 2                  # re-rendered copies with ONLY the status-bar clock changed (edited clock)
+
+
+def make_sp_state(rng, post_idx, k, device, base_min):
+    """One honest person screenshotting post `post_idx` within a 20-minute window, similar battery and scroll."""
+    pr = random.Random(SEED + 100 + post_idx)  # post-level fields, identical to the main set's post
+    dev = DEVICES[device]
+    t = base_min + rng.randint(0, 19)          # minutes after 1:00; clocks collide often (realistic)
+    clock = f"{(t // 60 - 1) % 12 + 1}:{t % 60:02d}"
+    base_views, base_likes = pr.randint(3000, 40000), pr.randint(50, 900)
+    base_reposts, base_quotes, base_bkm = pr.randint(10, 200), pr.randint(1, 40), pr.randint(1, 80)
+    minutes = rng.randint(12, 32)              # everyone screenshots soon after posting: similar counts
+    g = 1 + minutes / 240
+    same_top = rng.random() < 0.7              # most people see the same top replies in the same order
+    return dict(
+        post_idx=post_idx, viewer_id=f"u{k + 1:02d}", username=f"demo_sp_{post_idx}{k + 1:02d}",
+        vcolor=rng.choice(AV_COLORS), device=device, platform=dev["platform"], vw=dev["vw"], vh=dev["vh"], dsf=DSF,
+        dark=rng.random() < 0.75, carrier=rng.choice(CARRIERS), battery_pct_shown=rng.random() < 0.6,
+        clock=clock, battery=rng.randint(60, 80), signal=rng.randint(3, 4), wifi=rng.randint(2, 3),
+        noti=rng.sample(NOTI_COLORS, rng.randint(0, 2)) if dev["platform"] == "android" else [],
+        badge=rng.choice([0, 0, 0, 1, 2]),
+        scroll=rng.randint(40, 120),
+        filler=rng.randrange(len(FILLERS)), filler_ago=f"{rng.randint(1, 23)}h",
+        replies=[0, 1, 2, 3] if same_top else rng.sample(range(REPLIES_PER_POST), 4),
+        minutes=minutes,
+        avcolor=pr.choice(AV_COLORS),
+        post_time=f"{pr.randint(1, 12)}:{pr.randint(0, 59):02d} {pr.choice(['AM', 'PM'])}",
+        date=pr.choice(["Dec 14, 2026", "Dec 15, 2026", "Dec 16, 2026"]),
+        media_colors=pr.sample(["#1d3b8b", "#6b21a8", "#0f766e", "#b45309", "#be123c", "#1e40af", "#065f46"], 2),
+        media_h=210,
+        views=int(base_views * g), likes=int(base_likes * g), reposts=int(base_reposts * g),
+        quotes=int(base_quotes * g), bookmarks=int(base_bkm * g),
+    )
+
+
+def main_samepost():
+    rng = random.Random(SP_SEED)
+    img_dir = SP_DIR / "images"
+    if img_dir.exists():
+        shutil.rmtree(img_dir)
+    img_dir.mkdir(parents=True)
+    labels = []
+
+    def label(id_, kind, s, source, transform, im):
+        labels.append(dict(id=id_, file=f"images/{id_}.jpg", kind=kind, post=f"s{s['post_idx']:02d}", viewer=s["viewer_id"],
+                           source=source, transform=transform, device=s["device"], theme="dark" if s["dark"] else "light",
+                           clock=s["clock"], battery=s["battery"], scroll=s["scroll"], dsf=s["dsf"], size=list(im.size)))
+
+    with sync_playwright() as pw:
+        R = Renderer(pw)
+        for n, (pi, device) in enumerate(zip(SP_POSTS, SP_DEVICE)):
+            base_min = 60 + rng.randint(0, 11) * 60 + rng.randint(0, 39)
+            states, originals = {}, {}
+            for k in range(SP_PEOPLE):
+                s = make_sp_state(rng, pi, k, device, base_min)
+                oid = f"s{pi:02d}{s['viewer_id']}"
+                im = R.shot(s)
+                save_jpeg(im, img_dir / f"{oid}.jpg")
+                originals[oid] = Image.open(img_dir / f"{oid}.jpg").convert("RGB")
+                states[oid] = s
+                label(oid, "original", s, None, None, im)
+            oids = list(originals)
+            picks = rng.sample(oids, SP_COPYA + len(SP_COPYB) + SP_CLOCK_EDITS)
+            for k, oid in enumerate(picks[:SP_COPYA]):
+                recipe = COPYA_RECIPES[(k + n * SP_COPYA) % len(COPYA_RECIPES)]
+                im, parts = originals[oid], []
+                for fn in recipe:
+                    im, d = fn(im, rng)
+                    parts.append(d)
+                save_jpeg(im, img_dir / f"{oid}_a.jpg")
+                label(f"{oid}_a", "copyA", states[oid], oid, "+".join(parts), im)
+            for k, oid in enumerate(picks[SP_COPYA:SP_COPYA + len(SP_COPYB)]):
+                v, desc = copyb_state(states[oid], SP_COPYB[k], rng)
+                im = R.shot(v)
+                save_jpeg(im, img_dir / f"{oid}_b.jpg")
+                label(f"{oid}_b", "copyB", v, oid, f"re-render: {desc}", im)
+            for oid in picks[SP_COPYA + len(SP_COPYB):]:
+                s = states[oid]
+                h, m = map(int, s["clock"].split(":"))
+                t = (h % 12) * 60 + m + rng.randint(25, 300)
+                v = dict(s, clock=f"{(t // 60 - 1) % 12 + 1}:{t % 60:02d}")
+                im = R.shot(v)
+                save_jpeg(im, img_dir / f"{oid}_c.jpg")
+                label(f"{oid}_c", "copyB", v, oid, f"re-render: clock edited {s['clock']}->{v['clock']}", im)
+        R.close()
+    meta = dict(
+        description="ProofDesk Phase 1 same-post test set: many fake people screenshotting the same fake post on similar phones "
+                    "within ~20 minutes, plus copies. Generated by eval/generator/generate.py --samepost. Test set only, never used for tuning.",
+        seed=SP_SEED, jpegQuality=JPEG_Q,
+        counts={k: sum(1 for l in labels if l["kind"] == k) for k in ("original", "copyA", "copyB")},
+        images=labels,
+    )
+    (SP_DIR / "labels.json").write_text(json.dumps(meta, indent=1) + "\n")
+    # images are not committed (about 30 MB); this manifest lets a regenerated set be checked against the evaluated one
+    manifest = "".join(f"{hashlib.sha256((img_dir / f'{l['id']}.jpg').read_bytes()).hexdigest()}  images/{l['id']}.jpg\n" for l in labels)
+    (SP_DIR / "SHA256SUMS").write_text(manifest)
+    total = sum(f.stat().st_size for f in img_dir.glob("*.jpg"))
+    print(f"same-post set: {len(labels)} images {meta['counts']}  total {total / 1e6:.1f} MB")
+
+
 if __name__ == "__main__":
-    main()
+    if "--samepost" in sys.argv:
+        main_samepost()
+    else:
+        main()

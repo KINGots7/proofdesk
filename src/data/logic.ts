@@ -2,6 +2,7 @@
  * Campaign / submission workflow on top of a Store. Engine-agnostic: the duplicate check is injected as a
  * `Checker`, so the rules (status transitions, one redo) are unit-tested without OpenCV.
  */
+import type { CompareResult, Verdict } from "@/engine/types";
 import type { Store } from "./store";
 import type { Campaign, MatchRef, Submission, SubmissionStatus } from "./types";
 
@@ -30,7 +31,17 @@ export interface SubmissionInput {
   source?: Submission["source"];
 }
 
-const statusFrom = (matches: MatchRef[]): SubmissionStatus => (matches.some((m) => m.result.isDuplicate) ? "flagged" : "pending");
+/** Verdict of a stored comparison. Results stored before Phase 1 have no verdict: any old flag becomes "needs-a-look". */
+export function verdictOf(r: CompareResult): Verdict {
+  return r.verdict ?? (r.isDuplicate ? "needs-a-look" : "not-flagged");
+}
+const RANK: Record<Verdict, number> = { "likely-copy": 2, "needs-a-look": 1, "not-flagged": 0 };
+
+/**
+ * "flagged" covers both verdict levels ("Likely copy" and "Needs a look"): neither is cleared automatically, a reviewer
+ * decides. A submission is flagged only by its OWN matches against earlier submissions, never by later ones.
+ */
+const statusFrom = (matches: MatchRef[]): SubmissionStatus => (matches.some((m) => verdictOf(m.result) !== "not-flagged") ? "flagged" : "pending");
 
 export function normaliseHandle(h: string): string {
   const t = h.trim().replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, "").replace(/^@/, "");
@@ -109,15 +120,71 @@ export async function submitRedo(store: Store, id: string, input: { proofUrl: st
   return s;
 }
 
-/** Matches involving `s` in both directions (its own, and later submissions that matched it). */
-export function matchesFor(s: Submission, all: Submission[]): Array<{ other: Submission; ref: MatchRef; sIsA: boolean }> {
+export interface MatchView {
+  other: Submission;
+  ref: MatchRef;
+  verdict: Verdict;
+}
+
+const byStrength = (x: MatchView, y: MatchView) =>
+  RANK[y.verdict] - RANK[x.verdict] || (y.ref.result.metrics?.contentInliers ?? 0) - (x.ref.result.metrics?.contentInliers ?? 0);
+
+/**
+ * The submission's own matches against EARLIER submissions (the only ones that flag it), strongest first.
+ * The earlier (matched) submission is never flagged by this match; see laterMatches().
+ */
+export function ownMatches(s: Submission, all: Submission[]): MatchView[] {
   const byId = new Map(all.map((x) => [x.id, x]));
-  const out: Array<{ other: Submission; ref: MatchRef; sIsA: boolean }> = [];
+  const out: MatchView[] = [];
   for (const m of s.matches) {
     const o = byId.get(m.otherId);
-    if (o && m.result.isDuplicate) out.push({ other: o, ref: m, sIsA: false });
+    const verdict = verdictOf(m.result);
+    if (o && verdict !== "not-flagged") out.push({ other: o, ref: m, verdict });
   }
+  return out.sort(byStrength);
+}
+
+/** Later submissions that matched `s` (information for the reviewer only; they do not flag `s`). */
+export function laterMatches(s: Submission, all: Submission[]): MatchView[] {
+  const out: MatchView[] = [];
   for (const o of all)
-    for (const m of o.matches) if (m.otherId === s.id && m.result.isDuplicate) out.push({ other: o, ref: m, sIsA: true });
-  return out;
+    for (const m of o.matches) {
+      const verdict = verdictOf(m.result);
+      if (m.otherId === s.id && verdict !== "not-flagged") out.push({ other: o, ref: m, verdict });
+    }
+  return out.sort(byStrength);
+}
+
+/** Strongest verdict among the submission's own matches. */
+export function submissionVerdict(s: Submission): Verdict {
+  let v: Verdict = "not-flagged";
+  for (const m of s.matches) if (RANK[verdictOf(m.result)] > RANK[v]) v = verdictOf(m.result);
+  return v;
+}
+
+/** Submission numbers in the campaign: oldest = #1 (by submit time, then id). */
+export function submissionNumbers(all: Submission[]): Map<string, number> {
+  const sorted = [...all].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt) || a.id.localeCompare(b.id));
+  return new Map(sorted.map((s, i) => [s.id, i + 1]));
+}
+
+/** Reviewer-facing label: "Likely copy of #3", "Needs a look", "Not flagged". */
+export function verdictLabel(v: Verdict, otherNumber?: number): string {
+  if (v === "likely-copy") return otherNumber ? `Likely copy of #${otherNumber}` : "Likely copy";
+  if (v === "needs-a-look") return "Needs a look";
+  return "Not flagged";
+}
+
+/** What a contributor may see: flags ("Likely copy" and "Needs a look") are internal, so "flagged" shows as pending. */
+export function contributorStatus(s: Submission): SubmissionStatus {
+  return s.status === "flagged" ? "pending" : s.status;
+}
+
+/** Review-queue filters. "likely-copy" / "needs-a-look" = flagged submissions awaiting a decision, by verdict level. */
+export const QUEUE_FILTERS = ["all", "likely-copy", "needs-a-look", "pending", "approved", "rejected", "redo-requested"] as const;
+export type QueueFilter = (typeof QUEUE_FILTERS)[number];
+export function inQueueFilter(s: Submission, f: QueueFilter): boolean {
+  if (f === "all") return true;
+  if (f === "likely-copy" || f === "needs-a-look") return s.status === "flagged" && submissionVerdict(s) === f;
+  return s.status === f;
 }

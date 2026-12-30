@@ -10,6 +10,8 @@ export interface Campaign {
   endsAt: string;
   createdAt: string;
   demo?: boolean;
+  /** Version of the static demo data this copy was loaded from (demo campaign only). */
+  demoVersion?: number;
 }
 
 export type SubmissionStatus = "pending" | "flagged" | "approved" | "rejected" | "redo-requested";

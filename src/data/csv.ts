@@ -2,7 +2,7 @@
  * CSV helpers for the reviewer dashboard: export of the review queue and the optional filename -> contributor
  * mapping for batch uploads. Pure functions (no DOM), unit-tested in tests/csv.test.ts.
  */
-import { matchesFor } from "./logic";
+import { ownMatches, submissionNumbers, submissionVerdict, verdictLabel, type MatchView } from "./logic";
 import type { Submission, SubmissionStatus } from "./types";
 
 /** UTF-8 byte order mark: makes Excel open the file as UTF-8 (names with accents, emoji, …). */
@@ -23,13 +23,14 @@ export function toCsv(rows: unknown[][]): string {
 }
 
 export const EXPORT_COLUMNS = [
+  "number",
   "submission_id",
   "name",
   "x_handle",
   "proof_link",
   "submitted_at",
   "flag_status",
-  "flag_reasons",
+  "flag_evidence",
   "matched_submissions",
   "decision",
   "decision_reason",
@@ -50,22 +51,34 @@ export function isoWithOffset(iso: string): string {
   return d.toISOString().replace(/\.000Z$/, "Z").replace(/Z$/, "+00:00");
 }
 
-/** One row per submission (oldest first). A submission is "flagged" when it matches any other submission. */
+/** Evidence of one stored match (results stored before Phase 1 have no evidence list: use their flagged reasons). */
+function evidenceOf(m: MatchView): string[] {
+  return m.ref.result.evidence ?? m.ref.result.reasons?.filter((r) => r.flagged).map((r) => r.text) ?? [];
+}
+
+/**
+ * One row per submission (oldest first, "number" = #N in the campaign). Like the review queue, a submission is flagged
+ * only by its OWN matches against earlier submissions ("Likely copy of #N" or "Needs a look"); the earlier submission
+ * it matched is not flagged by that match.
+ */
 export function exportRows(subs: Submission[]): string[][] {
   const sorted = [...subs].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt) || a.id.localeCompare(b.id));
+  const num = submissionNumbers(subs);
   return sorted.map((s) => {
-    const ms = matchesFor(s, subs);
-    const reasons = [...new Set(ms.flatMap((m) => m.ref.result.reasons.filter((r) => r.flagged).map((r) => r.text)))];
-    const matched = ms.map((m) => [m.other.id, m.other.name, m.other.handle].filter(Boolean).join(" "));
+    const ms = ownMatches(s, subs);
+    const v = submissionVerdict(s);
+    const evidence = ms.map((m) => `vs #${num.get(m.other.id)}: ${evidenceOf(m).join("; ")}`);
+    const matched = ms.map((m) => [`#${num.get(m.other.id)}`, m.other.id, m.other.name, m.other.handle, `(${verdictLabel(m.verdict).toLowerCase()})`].filter(Boolean).join(" "));
     return [
+      String(num.get(s.id)),
       s.id,
       s.name,
       s.handle,
       s.proofUrl,
       isoWithOffset(s.submittedAt),
-      ms.length ? "flagged" : "not flagged",
-      reasons.join("; "),
-      [...new Set(matched)].join("; "),
+      ms.length ? verdictLabel(v, num.get(ms[0]!.other.id)) : "Not flagged",
+      evidence.join(" | "),
+      matched.join("; "),
       DECISION[s.status],
       s.reason ?? "",
     ];

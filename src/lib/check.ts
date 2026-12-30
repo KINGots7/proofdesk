@@ -44,7 +44,8 @@ export function engineChecker(store: Store): Checker {
       const efp = await fingerprintFor(store, e);
       if (!efp) continue;
       const r = await compareWithClock(efp, fp, { a: async () => (await imageFor(store, e))!, b: async () => img });
-      if (r.isDuplicate) out.push({ otherId: e.id, result: r });
+      // keep both verdict levels; a clock-downgraded match is "needs-a-look", never dropped
+      if (r.verdict !== "not-flagged") out.push({ otherId: e.id, result: r });
       if (e.source !== "demo") await store.putFingerprint({ submissionId: e.id, fp: efp }); // keep OCR'd clocks
     }
     await store.putFingerprint({ submissionId: sub.id, fp });
@@ -52,10 +53,22 @@ export function engineChecker(store: Store): Checker {
   };
 }
 
-/** Load the static demo campaign into the store (idempotent; keeps any changes made in this browser). */
+/** Bump when public/demo/demo.json changes in a way old copies in IndexedDB should not keep (2 = Phase 1 verdicts). */
+export const DEMO_VERSION = 2;
+
+/**
+ * Load the static demo campaign into the store. Idempotent: keeps changes made in this browser, unless the stored copy
+ * is from an older demo version (then the demo submissions are replaced; uploads added in this browser are kept).
+ */
 export async function ensureDemo(store: Store): Promise<void> {
-  if (await store.getCampaign("demo")) return;
+  const existing = await store.getCampaign("demo");
+  if (existing && (existing.demoVersion ?? 1) >= DEMO_VERSION) return;
   const data = (await (await fetch("/demo/demo.json")).json()) as { campaign: import("@/data/types").Campaign; submissions: Submission[] };
   for (const s of data.submissions) await store.putSubmission(s);
-  await store.putCampaign(data.campaign);
+  await store.putCampaign({ ...data.campaign, demoVersion: DEMO_VERSION });
+}
+
+/** Demo submissions (static, synthetic) with their campaign numbers, for the "Try to fool it" step. */
+export async function demoData(): Promise<{ campaign: import("@/data/types").Campaign; submissions: Submission[] }> {
+  return (await fetch("/demo/demo.json")).json();
 }

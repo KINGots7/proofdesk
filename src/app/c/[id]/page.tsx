@@ -5,21 +5,25 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Nav from "@/components/Nav";
 import { STATUS_LABEL, useImageUrl } from "@/components/hooks";
 import { browserStore } from "@/data/idb";
-import { allowedActions, matchesFor, review, submitProof, type ReviewAction } from "@/data/logic";
+import { QUEUE_FILTERS, allowedActions, inQueueFilter, laterMatches, ownMatches, review, submissionNumbers, submitProof, type QueueFilter, type ReviewAction } from "@/data/logic";
 import type { Campaign, Submission } from "@/data/types";
 import { csvFileName, parseMappingCsv, planBatch, submissionsCsv, type BatchPlanItem } from "@/data/csv";
 import { engineChecker, ensureDemo } from "@/lib/check";
-import { ImageWithOverlay, OutcomeBadge, SignalsTable, fmtTime } from "../../review/ReviewClient";
+import { ImageWithOverlay, SignalsTable, fmtTime } from "../../review/ReviewClient";
+import { EvidenceList, VerdictBadge, verdictExplainer } from "@/components/verdict";
 
-const FILTERS = ["all", "flagged", "pending", "approved", "rejected", "redo-requested"] as const;
+const FILTER_LABEL: Record<QueueFilter, string> = {
+  all: "All", "likely-copy": "Likely copy", "needs-a-look": "Needs a look", pending: "Pending", approved: "Approved", rejected: "Rejected", "redo-requested": "Redo requested",
+};
 
 function Side({ s, label, side, result }: { s: Submission; label: string; side: "a" | "b"; result: Parameters<typeof ImageWithOverlay>[0]["result"] }) {
   const src = useImageUrl(s);
   return <ImageWithOverlay sub={{ id: s.id, src, name: s.name, handle: s.handle, submittedAt: s.submittedAt }} label={label} side={side} result={result} width={250} />;
 }
 
-function Detail({ s, all, onChange }: { s: Submission; all: Submission[]; onChange: () => void }) {
-  const ms = useMemo(() => matchesFor(s, all), [s, all]);
+function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submission[]; num: Map<string, number>; onChange: () => void; onSelect: (id: string) => void }) {
+  const ms = useMemo(() => ownMatches(s, all), [s, all]);
+  const later = useMemo(() => laterMatches(s, all), [s, all]);
   const [k, setK] = useState(0);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -31,11 +35,13 @@ function Detail({ s, all, onChange }: { s: Submission; all: Submission[]; onChan
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
   const acts = allowedActions(s);
+  const n = (x: Submission) => num.get(x.id);
   return (
-    <div>
+    <div data-testid="detail">
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 19 }}>{s.name} <span className="muted" style={{ fontWeight: 400 }}>{s.handle}</span></h2>
-        <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>
+        <h2 style={{ margin: 0, fontSize: 19 }}><span className="muted" style={{ fontWeight: 400 }}>#{n(s)}</span> {s.name} <span className="muted" style={{ fontWeight: 400 }}>{s.handle}</span></h2>
+        {s.status === "flagged" && m ? <VerdictBadge verdict={m.verdict} otherNumber={n(m.other)} /> : <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>}
+        {s.status !== "flagged" && m && <VerdictBadge verdict={m.verdict} otherNumber={n(m.other)} small />}
         <a href={s.proofUrl} style={{ fontSize: 13 }} target="_blank" rel="noreferrer">proof link</a>
         {s.redoCount > 0 && <span className="muted" style={{ fontSize: 13 }}>redo used</span>}
       </div>
@@ -44,25 +50,30 @@ function Detail({ s, all, onChange }: { s: Submission; all: Submission[]; onChan
         <>
           {ms.length > 1 && (
             <p style={{ margin: "0 0 10px" }}>
-              Matches {ms.length} other submissions:{" "}
-              {ms.map((x, i) => <button key={x.other.id} className="btn" style={{ padding: "2px 10px", marginRight: 6, background: i === k ? "#eef2ff" : undefined }} onClick={() => setK(i)}>{x.other.handle}</button>)}
+              Matches {ms.length} earlier submissions:{" "}
+              {ms.map((x, i) => (
+                <button key={x.other.id} className="btn" style={{ padding: "2px 10px", marginRight: 6, background: i === k ? "#eef2ff" : undefined }} onClick={() => setK(i)}>
+                  #{n(x.other)} {x.other.handle} · {x.verdict === "likely-copy" ? "likely copy" : "needs a look"}
+                </button>
+              ))}
             </p>
           )}
           <div style={{ display: "flex", gap: 28, alignItems: "flex-start" }}>
             <div style={{ display: "flex", gap: 16 }}>
-              {/* A is the earlier submission of the compared pair; neither side is assumed to be the owner. */}
-              <Side s={m.sIsA ? s : m.other} label={`Submitted earlier${m.sIsA ? " (this submission)" : ""}`} side="a" result={m.ref.result} />
-              <Side s={m.sIsA ? m.other : s} label={`Submitted later${m.sIsA ? "" : " (this submission)"}`} side="b" result={m.ref.result} />
+              {/* Left = the earlier submission this one matched; right = this (later) submission. Neither is assumed to be the owner. */}
+              <Side s={m.other} label={`#${n(m.other)} · submitted earlier`} side="a" result={m.ref.result} />
+              <Side s={s} label={`#${n(s)} · this submission`} side="b" result={m.ref.result} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}><OutcomeBadge outcome={m.ref.result.outcome} /><span className="muted">Flagged for review</span></div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <VerdictBadge verdict={m.verdict} otherNumber={n(m.other)} />
+                <span className="muted">vs #{n(m.other)} {m.other.handle}</span>
+              </div>
               <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
-                These two proofs match. Submit order does not tell who took the original screenshot: check both contributors and their proof links before deciding.
+                {verdictExplainer(m.verdict)} Submit order does not tell who took the original screenshot: check both contributors and their proof links.
               </p>
-              <h3 style={{ fontSize: 14, margin: "12px 0 6px" }}>Why</h3>
-              <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.5 }}>
-                {m.ref.result.reasons.map((r, i) => <li key={i} style={{ fontWeight: r.flagged ? 600 : 400, color: r.flagged ? undefined : "#6b7280" }}>{r.text}</li>)}
-              </ul>
+              <h3 style={{ fontSize: 14, margin: "12px 0 6px" }}>Evidence (measured)</h3>
+              <EvidenceList r={m.ref.result} />
               <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Signals</h3>
               <SignalsTable r={m.ref.result} />
             </div>
@@ -72,8 +83,18 @@ function Detail({ s, all, onChange }: { s: Submission; all: Submission[]; onChan
         <div style={{ display: "flex", gap: 24 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {src && <img src={src} alt="" style={{ width: 300, border: "1px solid #e5e7eb", borderRadius: 6 }} />}
-          <p className="muted">No match with other submissions. Submitted {fmtTime(s.submittedAt)}.</p>
+          <p className="muted">No match with earlier submissions. Submitted {fmtTime(s.submittedAt)}.</p>
         </div>
+      )}
+      {later.length > 0 && (
+        <p className="muted" style={{ fontSize: 13, marginTop: 14 }} data-testid="later-matches">
+          Later submissions that match this one (they are flagged, not this one):{" "}
+          {later.map((x) => (
+            <button key={x.other.id} className="btn" style={{ padding: "1px 8px", marginRight: 6, fontSize: 12 }} onClick={() => onSelect(x.other.id)}>
+              #{n(x.other)} {x.other.handle} · {x.verdict === "likely-copy" ? "likely copy" : "needs a look"}
+            </button>
+          ))}
+        </p>
       )}
       <div className="card" style={{ marginTop: 20, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required to reject, shown to the contributor)" style={{ flex: 1, minWidth: 280, padding: "9px 12px", font: "inherit", border: "1px solid #d1d5db", borderRadius: 8 }} />
@@ -84,6 +105,13 @@ function Detail({ s, all, onChange }: { s: Submission; all: Submission[]; onChan
       </div>
     </div>
   );
+}
+
+/** Queue status cell: the verdict badge while flagged, otherwise the decision. */
+function QueueStatus({ s, all, num }: { s: Submission; all: Submission[]; num: Map<string, number> }) {
+  if (s.status !== "flagged") return <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>;
+  const top = ownMatches(s, all)[0];
+  return top ? <VerdictBadge verdict={top.verdict} otherNumber={num.get(top.other.id)} small /> : <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>;
 }
 
 function downloadCsv(c: Campaign, subs: Submission[]) {
@@ -165,7 +193,7 @@ export default function Dashboard() {
   const [c, setC] = useState<Campaign | null | undefined>(undefined);
   const [subs, setSubs] = useState<Submission[]>([]);
   const [sel, setSel] = useState<string | null>(null);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const [filter, setFilter] = useState<QueueFilter>("all");
   const [batch, setBatch] = useState("");
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
@@ -176,11 +204,13 @@ export default function Dashboard() {
     setC((await store.getCampaign(id)) ?? null);
     const list = (await store.listSubmissions(id)).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
     setSubs(list);
-    setSel((cur) => cur ?? list.find((x) => x.status === "flagged")?.id ?? list[0]?.id ?? null);
+    const sel0 = new URLSearchParams(window.location.search).get("sel");
+    setSel((cur) => cur ?? (sel0 && list.some((x) => x.id === sel0) ? sel0 : null) ?? list.find((x) => x.status === "flagged")?.id ?? list[0]?.id ?? null);
   }, [id]);
   useEffect(() => { setOrigin(window.location.origin); load(); }, [load]);
-  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f, f === "all" ? subs.length : subs.filter((s) => s.status === f).length])), [subs]);
-  const shown = subs.filter((s) => filter === "all" || s.status === filter);
+  const counts = useMemo(() => Object.fromEntries(QUEUE_FILTERS.map((f) => [f, subs.filter((s) => inQueueFilter(s, f)).length])), [subs]);
+  const num = useMemo(() => submissionNumbers(subs), [subs]);
+  const shown = subs.filter((s) => inQueueFilter(s, filter));
   const current = subs.find((s) => s.id === sel);
   if (c === undefined) return <><Nav /><main className="wrap muted">Loading…</main></>;
   if (!c) return <><Nav /><main className="wrap">Campaign not found in this browser.</main></>;
@@ -226,9 +256,9 @@ export default function Dashboard() {
         {batchOpen && <BatchPanel busy={batchBusy} onImport={onBatch} onClose={() => setBatchOpen(false)} />}
         {batch && <p className="muted">{batch}</p>}
         <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          {FILTERS.map((f) => (
+          {QUEUE_FILTERS.map((f) => (
             <button key={f} className="btn" style={{ padding: "5px 12px", fontSize: 13, background: filter === f ? "var(--accent-soft)" : undefined, borderColor: filter === f ? "var(--accent)" : undefined }} onClick={() => setFilter(f)}>
-              {f === "all" ? "All" : STATUS_LABEL[f]} ({counts[f]})
+              {FILTER_LABEL[f]} ({counts[f]})
             </button>
           ))}
         </div>
@@ -239,16 +269,16 @@ export default function Dashboard() {
               <tbody>
                 {shown.map((s) => (
                   <tr key={s.id} className={s.id === sel ? "sel" : ""} onClick={() => setSel(s.id)}>
-                    <td><div style={{ fontWeight: 600 }}>{s.name || s.handle}</div><div className="muted" style={{ fontSize: 12 }}>{s.handle}</div></td>
+                    <td><div style={{ fontWeight: 600 }}><span className="muted" style={{ fontWeight: 400 }}>#{num.get(s.id)}</span> {s.name || s.handle}</div><div className="muted" style={{ fontSize: 12 }}>{s.handle}</div></td>
                     <td className="muted" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{new Date(s.submittedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })}</td>
-                    <td><span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span></td>
+                    <td><QueueStatus s={s} all={subs} num={num} /></td>
                   </tr>
                 ))}
                 {shown.length === 0 && <tr><td colSpan={3} className="muted">No submissions yet. Share the submission link.</td></tr>}
               </tbody>
             </table>
           </div>
-          <div>{current ? <Detail s={current} all={subs} onChange={load} /> : <p className="muted">Select a submission.</p>}</div>
+          <div>{current ? <Detail s={current} all={subs} num={num} onChange={load} onSelect={setSel} /> : <p className="muted">Select a submission.</p>}</div>
         </div>
       </main>
     </>

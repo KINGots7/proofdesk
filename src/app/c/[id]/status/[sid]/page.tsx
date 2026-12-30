@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Nav from "@/components/Nav";
 import { STATUS_LABEL } from "@/components/hooks";
 import { browserStore } from "@/data/idb";
-import { canRedo, submitRedo } from "@/data/logic";
+import { canRedo, contributorStatus, submitRedo } from "@/data/logic";
 import type { Campaign, Submission } from "@/data/types";
 import { engineChecker } from "@/lib/check";
 
@@ -30,8 +30,8 @@ export default function Status() {
   }, [id, sid]);
   if (s === undefined) return <><Nav /><main className="narrow muted">Loading…</main></>;
   if (!s) return <><Nav /><main className="narrow">Submission not found in this browser.</main></>;
-  // Contributors never see "flagged": it is an internal reviewer signal.
-  const shown = s.status === "flagged" ? "pending" : s.status;
+  // Contributors never see "flagged", "Likely copy" or "Needs a look": they are internal reviewer signals.
+  const shown = contributorStatus(s);
   return (
     <>
       <Nav />

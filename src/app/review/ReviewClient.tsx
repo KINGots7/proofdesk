@@ -2,23 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadImageFromBlob } from "@/engine/browser";
-import { DEFAULT_CONFIG, fingerprint, init, type CompareResult, type Fingerprint, type Outcome } from "@/engine/index";
+import { DEFAULT_CONFIG, fingerprint, init, type CompareResult, type Fingerprint } from "@/engine/index";
+import { EvidenceList, VERDICT_COLOR, VerdictBadge, verdictExplainer } from "@/components/verdict";
+import { verdictLabel } from "@/data/logic";
 import { compareWithClock } from "@/lib/ocr";
 import { DEFAULT_PAIR_ID, DEMO_PAIRS, type DemoPair, type DemoSubmission } from "./demo-data";
 
 export const REGION_COLORS = ["#e5484d", "#0090ff", "#30a46c", "#f76b15", "#8e4ec6", "#d6409f", "#12a594", "#ffb224"];
-
-export const OUTCOME_LABEL: Record<Outcome, string> = {
-  // Honest wording: the hash says "near-identical pixels", features say "same content", not how a copy was made.
-  "same-image": "Near-identical image",
-  "same-screen-details": "Same content, edited copy",
-  "not-duplicate": "Not a duplicate",
-};
-export const OUTCOME_COLOR: Record<Outcome, string> = {
-  "same-image": "#c62a2f",
-  "same-screen-details": "#c25400",
-  "not-duplicate": "#2b7a4b",
-};
 
 // Fingerprints are computed once per image (client-side) and reused across pairs.
 const fpCache = new Map<string, Promise<Fingerprint>>();
@@ -63,24 +53,6 @@ export function fmtTime(iso: string) {
     hour: "2-digit",
     minute: "2-digit",
   }) + " UTC";
-}
-
-export function OutcomeBadge({ outcome }: { outcome: Outcome }) {
-  return (
-    <span
-      style={{
-        display: "inline-block",
-        padding: "2px 10px",
-        borderRadius: 999,
-        fontSize: 13,
-        fontWeight: 600,
-        color: "#fff",
-        background: OUTCOME_COLOR[outcome],
-      }}
-    >
-      {OUTCOME_LABEL[outcome]}
-    </span>
-  );
 }
 
 export function ImageWithOverlay({
@@ -214,7 +186,7 @@ export function SignalsTable({ r }: { r: CompareResult }) {
           hit={r.flags.includes("content+clock")}
           note={
             r.vetoedFlags.length > 0
-              ? "different clocks: not the same screen (veto)"
+              ? "different clocks: feature match kept for review (Needs a look)"
               : r.needsClock
                 ? "could decide this pair (clock not read)"
                 : "tie-breaker / veto only"
@@ -289,25 +261,16 @@ export default function ReviewClient() {
           ) : (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
-                <OutcomeBadge outcome={result.outcome} />
-                <span style={{ color: "#4b5563" }}>
-                  {result.isDuplicate ? "Flagged for review" : "Not flagged"}
-                  {result.flags.length > 0 && ` · flags: ${result.flags.join(", ")}`}
-                </span>
+                <VerdictBadge verdict={result.verdict} />
+                <span style={{ color: "#4b5563" }}>{result.verdict === "not-flagged" ? "" : "B vs A"}</span>
               </div>
               <p style={{ margin: "6px 0 14px", color: "#4b5563", fontSize: 13 }}>
-                Both submissions are shown with their submit times. The engine only says the two proofs match; it does
-                not tell who took the original screenshot. Check both contributors before deciding.
+                {verdictExplainer(result.verdict)} Both submissions are shown with their submit times; the engine does
+                not tell who took the original screenshot.
               </p>
 
-              <h2 style={{ fontSize: 15, margin: "12px 0 6px" }}>Why</h2>
-              <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.5 }}>
-                {result.reasons.map((r, i) => (
-                  <li key={i} style={{ color: r.flagged ? "#111827" : "#6b7280", fontWeight: r.flagged ? 600 : 400 }}>
-                    {r.text}
-                  </li>
-                ))}
-              </ul>
+              <h2 style={{ fontSize: 15, margin: "12px 0 6px" }}>Evidence (measured)</h2>
+              <EvidenceList r={result} />
 
               <h2 style={{ fontSize: 15, margin: "16px 0 6px" }}>Signals</h2>
               <SignalsTable r={result} />
@@ -345,7 +308,7 @@ export default function ReviewClient() {
               <tr style={{ textAlign: "left", color: "#6b7280", fontSize: 12, borderBottom: "1px solid #e5e7eb" }}>
                 <th style={{ padding: "4px 6px" }}>Pair</th>
                 <th style={{ padding: "4px 6px" }}>Submitters</th>
-                <th style={{ padding: "4px 6px" }}>Outcome</th>
+                <th style={{ padding: "4px 6px" }}>Verdict</th>
                 <th style={{ padding: "4px 6px" }}>Hash</th>
                 <th style={{ padding: "4px 6px" }}>Inliers</th>
                 <th style={{ padding: "4px 6px" }}>Spread</th>
@@ -369,7 +332,7 @@ export default function ReviewClient() {
                     </td>
                     <td style={{ padding: "5px 6px" }}>
                       {r ? (
-                        <span style={{ color: OUTCOME_COLOR[r.outcome], fontWeight: 600 }}>{OUTCOME_LABEL[r.outcome]}</span>
+                        <span style={{ color: VERDICT_COLOR[r.verdict], fontWeight: 600 }}>{verdictLabel(r.verdict)}</span>
                       ) : (
                         <span style={{ color: "#9ca3af" }}>checking…</span>
                       )}

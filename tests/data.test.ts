@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStore } from "../src/data/store";
-import { allowedActions, canRedo, createCampaign, matchesFor, review, submitProof, submitRedo, type Checker } from "../src/data/logic";
+import { allowedActions, canRedo, createCampaign, laterMatches, ownMatches, review, submitProof, submitRedo, type Checker } from "../src/data/logic";
 import type { CompareResult } from "../src/engine/types";
 
 const dupResult = { isDuplicate: true, outcome: "same-image" } as unknown as CompareResult;
@@ -34,7 +34,10 @@ describe("submissions", () => {
     expect(b.handle).toBe("@b");
     expect(d.status).toBe("pending");
     const all = await store.listSubmissions(a.campaignId);
-    expect(matchesFor((await store.getSubmission(a.id))!, all).map((m) => m.other.id)).toEqual([b.id]);
+    const aNow = (await store.getSubmission(a.id))!;
+    expect(ownMatches(aNow, all)).toEqual([]); // the earlier submission is not flagged by the later match
+    expect(laterMatches(aNow, all).map((m) => m.other.id)).toEqual([b.id]);
+    expect(ownMatches(b, all).map((m) => m.other.id)).toEqual([a.id]);
   });
   it("requires a screenshot and an existing campaign", async () => {
     const { store, c } = await setup();
