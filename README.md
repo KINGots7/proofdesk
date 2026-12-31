@@ -56,6 +56,13 @@ npm run dev                                # Next.js dev server
 
 `--ocr` enables the status-bar clock tie-breaker and clock-mismatch veto (tesseract.js). It is only used for pairs where the clocks could change the outcome and downloads the English `tessdata_fast` model on first use.
 
+## Phase 3B (production; details: [docs/phase3b.md](docs/phase3b.md))
+
+Live at https://proofdesk.amplify.app (eu-north-1, permissions `scoped`, its own database, sign-in users and private
+bucket). Before the deploy, on preview: the upload limit was raised to 60 starts per hashed address per hour (new
+migration) and old upload-start records are now deleted on every upload start; Phase 3A checks 36/36, Phase 2 / RLS
+checks 46/46. The daily health Action now calls production. The phone upload test is pending.
+
 ## Phase 3A (preview only; details: [docs/phase3a.md](docs/phase3a.md))
 
 Creating a campaign now means signing in and creating a cloud campaign (local creation removed; the demo is
@@ -63,7 +70,7 @@ unchanged). Postgres enforces 60 upload starts per hashed address per hour (10 b
 campaigns per reviewer, answered with a clear 429. Each upload link works once (`If-None-Match: *` is signed), image
 links are refreshed before they expire and retried once, abandoned uploads older than an hour are deleted on each
 upload start, and `/api/health` is called daily by a GitHub Action. On preview: 31 of 31 Phase 3A checks and 46 of 46
-Phase 2 checks passed. Production (Phase 3B) is prepared in [docs/phase3b-plan.md](docs/phase3b-plan.md), not run.
+Phase 2 checks passed. Production (Phase 3B) is prepared in [docs/phase3b-plan.md](docs/phase3b-plan.md).
 ProofDesk is strongest when each person submits their own post; see [docs/pitch.md](docs/pitch.md).
 
 ## Phase 2 (preview only; details: [docs/phase2.md](docs/phase2.md))

@@ -15,4 +15,6 @@ Redacted throughout: the AWS account ID (`<ACCOUNT_ID>`), ARNs that contain it, 
 | [07-phase2.md](07-phase2.md) | Phase 2 (2026-12-31) | Skill references read; backend added, private bucket, S3 integration, deploy with migration, db lint, scoped session policy, test users, RLS/upload/delete checks |
 | [08-phase3a.md](08-phase3a.md) | Phase 3A (2026-12-31) | Skill loaded via the Skill tool; CORS if-none-match, IP hash secret, deploy with limits migration, client-address investigation, Phase 3A 31/31, RLS rerun 46/46, db lint; Phase 3B prepared only |
 
-All sessions used region `eu-north-1`, `preview` only, permissions `scoped`.
+| [09-phase3b.md](09-phase3b.md) | Phase 3B (2026-12-31) | Skill loaded via the Skill tool; preview: limit 60 migration, cleanup on every start, Phase 3A 36/36, RLS 46/46; production: bucket, integration, secret, deploy, CORS, lint, health, reviewer sign-up and campaign; HEALTH_URL and health Action |
+
+All sessions used region `eu-north-1` and permissions `scoped`; sessions 01-08 used `preview` only, session 09 also `production`.

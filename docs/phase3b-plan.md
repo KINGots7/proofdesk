@@ -1,6 +1,8 @@
-# Phase 3B plan (production): PREPARED ONLY, waiting for Mohammed's yes
+# Phase 3B plan (production)
 
-Nothing below has been run. `aws amplifygen3 deploy -e production` and every production resource wait for Mohammed's
+**Run on 2026-12-31 after Mohammed's yes, up to the phone upload: results in [phase3b.md](phase3b.md).** Original text below.
+
+Before the yes, nothing below had been run. `aws amplifygen3 deploy -e production` and every production resource wait for Mohammed's
 own explicit yes. Region eu-north-1, Amplify Basic plan only (no Pro, overages off), permissions `scoped`, email
 verification stays off, no Bedrock (stop and report before it).
 
