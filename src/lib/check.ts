@@ -63,11 +63,12 @@ export function engineChecker(store: Store): Checker {
     for (const e of earlier) {
       const efp = await fingerprintFor(store, e);
       if (!efp) continue;
+      const clockBefore = efp.clock;
       // first stage, then (flagged pairs only) the second-stage difference check, which sets the level
       const r = await compareTwoStage(efp, fp, { a: async () => (await imageFor(store, e))!, b: async () => img }, { a: () => greyFor(store, e), b: async () => grey });
       // keep every level; a clock-downgraded match is "needs-a-look", never dropped; "same-post" is kept and shown (not a flag)
       if (r.verdict !== "not-flagged") out.push({ otherId: e.id, result: r });
-      if (e.source !== "demo") await store.putFingerprint({ submissionId: e.id, fp: efp }); // keep OCR'd clocks
+      if (e.source !== "demo" && efp.clock !== clockBefore) await store.putFingerprint({ submissionId: e.id, fp: efp }); // keep OCR'd clocks
     }
     await store.putFingerprint({ submissionId: sub.id, fp });
     return out;

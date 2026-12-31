@@ -79,6 +79,27 @@ export async function submitProof(store: Store, campaignId: string, input: Submi
   return sub;
 }
 
+/**
+ * Phase 2: the duplicate check of a submission that is already stored (cloud campaigns: the contributor uploaded the
+ * image; the reviewer's browser fingerprints it and compares it with every EARLIER submission). Sets the matches,
+ * the status (only while it is still undecided) and `checked`, and saves them. Run in submit order, so the earlier
+ * submissions' fingerprints exist.
+ */
+export async function checkStoredSubmission(store: Store, sub: Submission, all: Submission[], check: Checker): Promise<Submission> {
+  const earlier = all.filter((o) => o.id !== sub.id && (o.submittedAt < sub.submittedAt || (o.submittedAt === sub.submittedAt && o.id < sub.id)));
+  const image = await store.getImage(sub.id);
+  if (!image) throw new Error("The proof image is not available");
+  const s = { ...sub, matches: await check(sub, earlier, image), checked: true };
+  if (s.status === "pending" || s.status === "flagged") s.status = statusFrom(s.matches);
+  await store.putSubmission(s);
+  return s;
+}
+
+/** Phase 2: submissions still waiting for their duplicate check, oldest first. */
+export function uncheckedInOrder(all: Submission[]): Submission[] {
+  return all.filter((s) => s.checked === false).sort((a, b) => a.submittedAt.localeCompare(b.submittedAt) || a.id.localeCompare(b.id));
+}
+
 export type ReviewAction = "approve" | "reject" | "redo";
 
 /** Which reviewer actions are allowed from a status. Decisions can be changed; a redo can only be asked once. */

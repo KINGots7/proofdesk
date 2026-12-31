@@ -41,6 +41,8 @@ export interface Submission {
   /** Number of redos used (max 1). */
   redoCount: number;
   source?: "form" | "batch" | "demo";
+  /** Phase 2 (cloud campaigns): the duplicate check has run (in a reviewer's browser, from the stored image). */
+  checked?: boolean;
 }
 
 export interface StoredFingerprint {
