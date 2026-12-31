@@ -8,16 +8,17 @@ const cfg = DEFAULT_CONFIG;
 const ok = { aligned: true, bodyTiles: 400, bodyDiffer: 4 };
 
 describe("Phase 3C rescue rule (rescueApplies)", () => {
-  it("the only new threshold is 150; the others are the existing body-tile values", () => {
-    expect(cfg.rescueMinInliers).toBe(150);
+  it("the only new threshold is rescueMinInliers (150 in Phase 3C, 40 in Phase 3D); the others are the existing body-tile values", () => {
+    expect(cfg.rescueMinInliers).toBe(40);
     expect(cfg.diffBodyMinTiles).toBe(25);
     expect(cfg.diffBodyMaxDifferFrac).toBe(0.01);
     expect(cfg.minStripSpread).toBe(6);
     expect(cfg.contentMatch).toBe(220);
   });
-  it("needs >= 150 inliers, aligned, >= 25 body tiles and <= 1% differing", () => {
-    expect(rescueApplies(150, ok)).toBe(true);
-    expect(rescueApplies(149, ok)).toBe(false);
+  it("needs >= rescueMinInliers inliers, aligned, >= 25 body tiles and <= 1% differing", () => {
+    expect(rescueApplies(40, ok)).toBe(true);
+    expect(rescueApplies(39, ok)).toBe(false);
+    expect(rescueApplies(149, ok, { rescueMinInliers: 150 })).toBe(false);
     expect(rescueApplies(500, { ...ok, aligned: false })).toBe(false);
     expect(rescueApplies(500, { ...ok, bodyTiles: 24, bodyDiffer: 0 })).toBe(false);
     expect(rescueApplies(500, { ...ok, bodyTiles: 25, bodyDiffer: 0 })).toBe(true);
@@ -43,9 +44,9 @@ describe("Phase 3C applyRescue", () => {
   it("stays not-flagged when the rule does not hold or the grey images are missing", () => {
     expect(applyRescue(first("not-flagged", 511), diff({ differ: 40 })).verdict).toBe("not-flagged");
     expect(applyRescue(first("not-flagged", 511), diff({ aligned: false })).verdict).toBe("not-flagged");
-    expect(applyRescue(first("not-flagged", 149), diff({})).verdict).toBe("not-flagged");
+    expect(applyRescue(first("not-flagged", 39), diff({})).verdict).toBe("not-flagged");
     expect(applyRescue(first("not-flagged", 511), undefined).verdict).toBe("not-flagged");
-    expect(isRescueCandidate(first("not-flagged", 149))).toBe(false);
+    expect(isRescueCandidate(first("not-flagged", 39))).toBe(false);
   });
   it("never touches a pair the first stage flagged", () => {
     const f = first("needs-a-look", 300, 8);
@@ -105,7 +106,7 @@ describe.skipIf(!existsSync(`${SP4}/s20u02.jpg`))("Phase 3C end to end on a crop
     };
     const bottom = await pair("s20u22", "s20u22_a");
     expect(bottom).toMatchObject({ verdict: "needs-a-look", rescued: true, stage1Verdict: "not-flagged" });
-    // known limit (reported in docs/eval-results.md, Phase 3C): under 150 content inliers, the rule does not apply
+    // known limit (reported in docs/eval-results.md, Phase 3C): under rescueMinInliers content inliers, the rule does not apply
     const top = await pair("s20u02", "s20u02_a");
     expect(top.metrics.contentInliers).toBeLessThan(cfg.rescueMinInliers);
     expect(top.verdict).toBe("not-flagged");

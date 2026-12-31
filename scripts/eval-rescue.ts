@@ -11,6 +11,9 @@
  * "After" = before + the rescue rule: every row the first stage did not flag with content inliers c >= rescueMinInliers
  * gets the difference check on the two 585 px grey images at that level; it becomes "needs-a-look" when the rule holds.
  * Both files have the input's shape, so scripts/eval-per-person.ts reads them unchanged.
+ *
+ * Phase 3D (docs/phase3d-pass-marks.md): --base-rescue 150 makes "before" the app as shipped in Phase 3C (the rescue
+ * rule at 150 inliers) and "after" the rule at rescueMinInliers (40). Without it "before" has no rescue (Phase 3C).
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { compare, DEFAULT_CONFIG, differenceCheck, greyForDifference, init, rescueApplies, type Fingerprint } from "../src/engine/index";
@@ -22,6 +25,9 @@ type Row = { a: string; b: string; verdict: string; c: number; rescue?: unknown;
 const argv = process.argv.slice(2);
 const arg = (k: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : undefined; };
 const t0 = Date.now();
+const BASE = arg("base-rescue") !== undefined ? Number(arg("base-rescue")) : undefined;
+const MIN = DEFAULT_CONFIG.rescueMinInliers;
+const LOW = Math.min(MIN, BASE ?? MIN);
 const log = (m: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(5)}s] ${m}`);
 
 async function reports() {
@@ -47,21 +53,27 @@ async function reports() {
         return g;
       };
       const app = (v: string) => (v === "same-post" ? "needs-a-look" : v);
-      const rowsB = d.levels[level]!.rows.map((r) => ({ ...r, verdict: app(r.verdict) }));
+      const rows0 = d.levels[level]!.rows.map((r) => ({ ...r, verdict: app(r.verdict) }));
+      const rowsB: Row[] = [];
       const rowsA: Row[] = [];
-      let cand = 0, rescued = 0;
-      for (const r of rowsB) {
-        if (r.verdict !== "not-flagged" || r.c < DEFAULT_CONFIG.rescueMinInliers) { rowsA.push(r); continue; }
-        cand++;
+      let cand = 0, rescued = 0, rescuedB = 0;
+      for (const r of rows0) {
+        if (r.verdict !== "not-flagged" || r.c < LOW) { rowsA.push(r); rowsB.push(r); continue; }
         const diff = differenceCheck(await grey(r.a), await grey(r.b));
-        const ok = rescueApplies(r.c, { aligned: diff.aligned, bodyTiles: diff.body.tiles, bodyDiffer: diff.body.differ });
-        if (ok) rescued++;
-        rowsA.push({ ...r, verdict: ok ? "needs-a-look" : "not-flagged", rescue: { applied: ok, aligned: diff.aligned, body: diff.body, bar: diff.bar } });
+        const m = { aligned: diff.aligned, bodyTiles: diff.body.tiles, bodyDiffer: diff.body.differ };
+        const rescue = { aligned: diff.aligned, body: diff.body, bar: diff.bar };
+        const okA = r.c >= MIN && rescueApplies(r.c, m, { rescueMinInliers: MIN });
+        const okB = BASE !== undefined && r.c >= BASE && rescueApplies(r.c, m, { rescueMinInliers: BASE });
+        if (r.c >= MIN) cand++;
+        if (okA) rescued++;
+        if (okB) rescuedB++;
+        rowsA.push({ ...r, verdict: okA ? "needs-a-look" : "not-flagged", rescue: { applied: okA, ...rescue } });
+        rowsB.push(BASE === undefined ? r : { ...r, verdict: okB ? "needs-a-look" : "not-flagged", rescue: { applied: okB, ...rescue } });
       }
       before.datasets[ds]!.levels[level]!.rows = rowsB;
       after.datasets[ds]!.levels[level]!.rows = rowsA;
       const res = rowsA.filter((r) => (r.rescue as { applied?: boolean } | undefined)?.applied);
-      log(`${ds}/${level}: ${cand} candidates (not flagged, c >= ${DEFAULT_CONFIG.rescueMinInliers}), ${rescued} now Needs a look: ${res.map((r) => `${r.a}|${r.b}${r.expectDup ? "*" : ""}`).join(" ")}`);
+      log(`${ds}/${level}: ${cand} candidates (not flagged, c >= ${MIN}), ${rescued} now Needs a look${BASE !== undefined ? ` (at ${BASE}: ${rescuedB})` : ""}: ${res.map((r) => `${r.a}|${r.b}${r.expectDup ? "*" : ""}`).join(" ")}`);
     }
     before.phase3c = { from: f, side: "before" };
     after.phase3c = { from: f, side: "after", appliedAt: new Date().toISOString() };
@@ -79,25 +91,31 @@ async function demo() {
   const subs = [...data.submissions].sort((x, y) => x.submittedAt.localeCompare(y.submittedAt));
   const flaggedBefore = new Set(subs.filter((s) => s.matches.length > 0).map((s) => s.id));
   const flaggedAfter = new Set(flaggedBefore);
+  const flaggedBase = new Set(flaggedBefore); // with --base-rescue: the Phase 3C app (rule at BASE)
   const rescued: string[] = [];
+  const rescuedBase: string[] = [];
   let cand = 0;
   for (let j = 0; j < subs.length; j++) {
     for (let i = 0; i < j; i++) {
       const a = subs[i]!.id, b = subs[j]!.id;
       if (subs[j]!.matches.some((m) => m.otherId === a)) continue; // already flagged (needs-a-look / likely-copy)
       const r = compare(fps[a]!, fps[b]!);
-      if (r.verdict !== "not-flagged" || r.metrics.contentInliers < DEFAULT_CONFIG.rescueMinInliers) continue;
-      cand++;
+      const c = r.metrics.contentInliers;
+      if (r.verdict !== "not-flagged" || c < LOW) continue;
+      if (c >= MIN) cand++;
       const g = async (id: string) => greyForDifference(await loadImageFile(`eval/demoset/${kind.get(id)!.file}`));
       const diff = differenceCheck(await g(a), await g(b));
-      if (rescueApplies(r.metrics.contentInliers, { aligned: diff.aligned, bodyTiles: diff.body.tiles, bodyDiffer: diff.body.differ })) { rescued.push(`${a}|${b}`); flaggedAfter.add(b); }
+      const m = { aligned: diff.aligned, bodyTiles: diff.body.tiles, bodyDiffer: diff.body.differ };
+      if (c >= MIN && rescueApplies(c, m, { rescueMinInliers: MIN })) { rescued.push(`${a}|${b}`); flaggedAfter.add(b); }
+      if (BASE !== undefined && c >= BASE && rescueApplies(c, m, { rescueMinInliers: BASE })) { rescuedBase.push(`${a}|${b}`); flaggedBase.add(b); }
     }
   }
   const honest = subs.filter((s) => kind.get(s.id)?.kind === "original").map((s) => s.id);
   const copies = subs.filter((s) => kind.get(s.id)?.kind !== "original").map((s) => s.id);
   const cnt = (set: Set<string>, ids: string[]) => ids.filter((id) => set.has(id)).length;
-  const out = { candidates: cand, rescued, honest: { n: honest.length, before: cnt(flaggedBefore, honest), after: cnt(flaggedAfter, honest) }, copies: { n: copies.length, before: cnt(flaggedBefore, copies), after: cnt(flaggedAfter, copies) } };
-  writeFileSync("eval/out/p3c-demo.json", JSON.stringify(out, null, 1));
+  const fB = BASE !== undefined ? flaggedBase : flaggedBefore;
+  const out = { minInliers: MIN, baseRescue: BASE ?? null, candidates: cand, rescued, rescuedBase, honest: { n: honest.length, before: cnt(fB, honest), after: cnt(flaggedAfter, honest) }, copies: { n: copies.length, before: cnt(fB, copies), after: cnt(flaggedAfter, copies) } };
+  writeFileSync(arg("demo-out") ?? "eval/out/p3c-demo.json", JSON.stringify(out, null, 1));
   log(`demo: ${JSON.stringify(out)}`);
 }
 

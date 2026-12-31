@@ -57,6 +57,8 @@ const SAMEPOST2 = arg("samepost2");
 const SAMEPOST3 = arg("samepost3");
 /** Phase 3C crop test set (optional): per-level reports with dataset "samepost4". */
 const SAMEPOST4 = arg("samepost4");
+/** Phase 3D gated crop set (optional): per-level reports with dataset "samepost5". */
+const SAMEPOST5 = arg("samepost5");
 const OUT = arg("out") ?? "eval/out/per-person.json";
 const MD = arg("md") ?? "eval/out/per-person.md";
 
@@ -261,7 +263,7 @@ function main() {
       for (const level of LEVELS) if (d.levels[level]) cells.push(analyse(ds, split, level, d.images, d.levels[level]!.rows, rand));
   }
   const sources: Record<string, string> = { [REPORT]: rep.generatedAt };
-  for (const [ds, pattern] of [["samepost", SAMEPOST], ["samepost2", SAMEPOST2], ["samepost3", SAMEPOST3], ["samepost4", SAMEPOST4]] as const) {
+  for (const [ds, pattern] of [["samepost", SAMEPOST], ["samepost2", SAMEPOST2], ["samepost3", SAMEPOST3], ["samepost4", SAMEPOST4], ["samepost5", SAMEPOST5]] as const) {
     if (!pattern) continue;
     for (const level of LEVELS) {
       const f = pattern.replace("{level}", level);

@@ -116,8 +116,10 @@ export const DEFAULT_CONFIG = {
    * whose matches sit in too few strips, e.g. around a large blurry image). It becomes "needs-a-look" (never
    * "likely-copy") only when aligned, >= diffBodyMinTiles body tiles and <= diffBodyMaxDifferFrac of them differ;
    * otherwise it stays "not-flagged". The only new threshold; no other value was changed.
+   * Phase 3D (reviewer's final engine change, pre-registered in docs/phase3d-pass-marks.md before it was tested):
+   * 150 -> 40, nothing else. Reverted to 150 if a pass mark fails.
    */
-  rescueMinInliers: 150,
+  rescueMinInliers: 40,
   /** Max number of merged differing areas kept for the UI. */
   diffMaxAreas: 60,
   /** Max number of matched regions reported for the UI. */
