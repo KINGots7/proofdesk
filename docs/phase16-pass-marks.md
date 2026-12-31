@@ -84,4 +84,19 @@ content changed a lot (badge, scroll, counts), which is the expected cost of thi
 
 ## Pre-registration record
 
-(added after the commit)
+- Pre-registration commit: **416024315261904505889726f7843191dd18dbbe** (`4160243`), 2026-12-31 06:30:59 +0100
+  (05:30 UTC), pushed to `origin/main` before the set existed. `eval/samepost3/` did not exist at that commit.
+- Set generated right after it (`python eval/generator/generate.py --samepost3`, 05:31 UTC; `labels.json` and
+  `SHA256SUMS` committed afterwards, images not committed) and evaluated once: first stage `scripts/eval.ts --datasets
+  samepost3`, second stage `scripts/eval-stage2.ts` (Phase 1.6 rule, now `--phase16`), per person
+  `scripts/eval-per-person.ts --samepost3`. Outputs (not committed): `eval/out/report-samepost3-{level}.json`,
+  `eval/out/report-stage2-samepost3-{level}.json`, `eval/out/per-person-phase16.{json,md}`.
+- Result: **P16-1 met, P16-2 missed** (44/50 = 88% at every level). Per section 3, the fallback was applied: the app
+  keeps the Phase 1.5 rule (`diffSamePost: false` in `src/engine/config.ts`), "Needs a look" is sorted by strongest
+  match, Phase 2 starts. No threshold was changed. Details: `docs/eval-results.md`, "Phase 1.6".
+
+## Addendum (2026-12-31, after the run)
+
+The only code change after the run is the switch that turns the Phase 1.6 level off in the app (the fallback fixed in
+section 3) and the scripts' flag to turn it back on for the record (`eval-stage2.ts --phase16`,
+`apply-phase16.ts` passes it). The rule itself (section 1) and its thresholds are unchanged.

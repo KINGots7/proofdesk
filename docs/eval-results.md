@@ -509,3 +509,78 @@ all 4,950 pairs and keeps every flag. Result: **21 of 100 flagged**: all 10 copi
 Needs a look) and **11 of 90 honest contributors "Needs a look"** (0 honest Likely copy). The reviewer asked for 10-15
 flagged; 21 is what the engine produces on this mix, and it was not brought down by removing or re-rolling honest proofs
 that got flagged. It is consistent with the honest "Needs a look" rates above.
+
+## Phase 1.6: "Same post, different screenshot" rule, new same-post test set (2026-12-31)
+
+Pre-registration: `docs/phase16-pass-marks.md`, committed and pushed in **4160243** (05:30 UTC) with the rule
+(`src/engine/config.ts` `diffLook*`, `differenceLevel`) and the generator mode for the new set. The set
+`eval/samepost3` (seed 20261233, 5 new fake posts 15-19, 200 originals + 50 copies) was generated after that commit
+and evaluated **once** (first stage unchanged; second stage with the Phase 1.6 level; 6,125 within-post pairs per
+level, 3,864-3,989 flagged by the first stage). Nothing was tuned. Earlier sets: the Phase 1.6 level re-applied to the
+stored Phase 1.5 tile counts (`scripts/apply-phase16.ts`; a rerun of the difference check on 12 pairs per level of
+synthetic and of real gave identical counts and levels, 96/96).
+
+### Pass marks (new same-post set, every level) and decision
+
+| Mark | delivered | whatsapp | telegram | double | Result |
+|---|---|---|---|---|---|
+| P16-1: <= 2% of honest people "Likely copy", N = 100 | 0.0% | 0.0% | 0.0% | 0.0% | **met as measured** (0 of 3,900 honest pairs; rule-of-three bound still allows up to 3.7%) |
+| P16-2: >= 90% of copies caught (Likely copy + Needs a look) | 44/50 (88%) | 44/50 (88%) | 44/50 (88%) | 44/50 (88%) | **missed** |
+
+**Fallback used** (fixed in advance, reviewer's instruction): the app keeps the Phase 1.5 rule (the Phase 1.6 level is
+behind `diffSamePost`, off), "Needs a look" is sorted by strongest match (fewest differing content areas, then
+status-bar areas, then matching features), and Phase 2 started. With the Phase 1.5 rule the same new set catches 50/50
+copies at every level (every "Same post" pair is Needs a look again), and nearly every honest person is "Needs a look",
+as in Phase 1.5.
+
+### New same-post set, misses by type (per pair vs own original; identical at all four levels except as noted)
+
+| Copy type | n | Likely copy | Needs a look | missed as "Same post" | missed (first stage) |
+|---|---|---|---|---|---|
+| file edits (copyA) | 20 | 19 | 1 | 0 | 0 |
+| re-renders (badge, scroll, counts, scale) | 20 | 13-14 | 0-1 | **6** | 0 |
+| clock-only edits | 10 | 0 | 10 | 0 | 0 |
+
+The 6 misses (same ids at every level): `s15u18_b`, `s17u10_b`, `s19u40_b` (scroll +-4 px), `s16u15_b`, `s17u21_b`,
+`s19u21_b` (notification badge changed). Their content differs only 0.8-4.5% of tiles, but 8-67% of their status-bar
+tiles differ (delivered: 75/140, 44/162, 48/119, 11/113, 28/173, 99/147), so neither (a) (body <= 0.5%) nor (b) (bar
+<= 5%) holds. Observation only, not acted on: a re-rendered status bar does not line up tile for tile even when
+nothing in it changed.
+
+### Honest people on the new set (Phase 1.6 rule, as evaluated)
+
+| Level | honest pairs: Likely / Needs a look / Same post (of 3,900) | N=100 Needs a look only (independent / image draw) | N=500 Needs a look only |
+|---|---|---|---|
+| delivered | 0 / 33 / 2,702 | 32.4% / 15.8% | 76.7% |
+| whatsapp | 0 / 30 / 2,689 | 30.1% / 14.9% | 74.5% |
+| telegram | 0 / 32 / 2,713 | 31.6% / 16.0% | 76.0% |
+| double | 0 / 31 / 2,715 | 30.8% / 15.4% | 75.3% |
+
+(The reviewer's prototype predicted about 20% at N = 100 on the Phase 1.5 set; on the new set it is about 30%.)
+
+### Earlier sets with the Phase 1.6 rule (reported, not the gate)
+
+| Set | caught (Likely + Needs a look), per level d / w / t / 2x | missed as Same post | honest pairs Needs a look / Same post | N=100 honest Needs a look |
+|---|---|---|---|---|
+| Phase 1.5 same-post set | 47, 46, 44, 45 of 50 | 3, 4, 5, 4 re-renders (+1 file edit not flagged at w, t, 2x) | 17-19 / 2,317-2,385 of 3,900 | 18.9-20.7% |
+| Phase 1 same-post set | 47, 46, 47, 47 of 50 | 3 re-renders each level (+1 file edit not flagged at w) | 20-24 / 2,262-2,271 of 3,900 | 21.6-25.2% |
+| synthetic held-out | 26, 25, 27, 26 of 28 | 1, 1, 1, 0 re-renders (+1-2 file edits not flagged at d, w, 2x) | 0 / 4-8 of 190 | 0% |
+| synthetic tuning | 28, 28, 30, 30 of 32 | 3, 3, 2, 2 re-renders (+1 file edit not flagged at d, w) | 0 / 5-10 of 190 | 0% |
+| synthetic, all 60 copies | 54, 53, 57, 56 of 60 | | | |
+| real held-out | 9/9 every level | 0 | 0 / 0 of 21 | 0% |
+| real tuning | 11/11 every level | 0 | 0 / 0 of 28 | 0% |
+
+No honest Likely copy in any set (Likely copy unchanged). Against the marks: synthetic held-out at whatsapp (25/28 =
+89.3%) and the Phase 1.5 set at telegram (44/50) are also below 90%. The reviewer expected 57-58/60 on the synthetic
+set; measured 53-57.
+
+### Demo campaign
+
+- Phase 1.6 rule (built, not shipped): **10 of 100 flagged, all 10 copies, no honest proof**; 11 honest proofs "Same
+  post, different screenshot" (matches the reviewer's prototype). Screenshot of the filter from that build:
+  [phase16-same-post-filter.png](phase16-same-post-filter.png) (local build with that demo data; not the deployed app).
+- Shipped (fallback, Phase 1.5 rule): 21 of 100 flagged (10/10 copies, 11 honest Needs a look), now sorted strongest
+  match first: [phase16-needs-a-look-sorted.png](phase16-needs-a-look-sorted.png). No proof was removed or re-rolled.
+
+Signals table: the rule is now on its own full-width line under each signal (the "Rule" column was clipped):
+[phase16-signals-rule.png](phase16-signals-rule.png), [phase16-signals-rule-390px.png](phase16-signals-rule-390px.png).

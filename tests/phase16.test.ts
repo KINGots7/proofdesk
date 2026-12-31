@@ -7,9 +7,18 @@ import { exportRows } from "../src/data/csv";
 const cfg = DEFAULT_CONFIG;
 // 400 body tiles, 80 status-bar tiles: 0.5% = 2 tiles, 20% = 80 tiles; bar 5% = 4 tiles, 50% = 40 tiles
 const ok = { aligned: true, bodyTiles: 400, bodyDiffer: 0, barTiles: 80, barDiffer: 0 };
-const lvl = (m: Partial<typeof ok>) => differenceLevel({ ...ok, ...m }).verdict;
+const on = { diffSamePost: true };
+const lvl = (m: Partial<typeof ok>) => differenceLevel({ ...ok, ...m }, on).verdict;
 
-describe("Phase 1.6 rule (differenceLevel)", () => {
+describe("Phase 1.6 fallback: the shipped default is the Phase 1.5 rule", () => {
+  it("diffSamePost is off, so a pair with clear differences stays Needs a look", () => {
+    expect(cfg.diffSamePost).toBe(false);
+    expect(differenceLevel({ ...ok, bodyDiffer: 200, barDiffer: 60 })).toEqual({ verdict: "needs-a-look", reason: "body-differs" });
+    expect(differenceLevel(ok).verdict).toBe("likely-copy");
+  });
+});
+
+describe("Phase 1.6 rule (differenceLevel, diffSamePost on)", () => {
   it("Likely copy is unchanged", () => {
     expect(lvl({})).toBe("likely-copy");
     expect(lvl({ bodyDiffer: 4 })).toBe("likely-copy"); // 1.0%
@@ -37,10 +46,10 @@ describe("Phase 1.6 rule (differenceLevel)", () => {
     expect(lvl({ bodyDiffer: 10, barDiffer: 0 })).toBe("needs-a-look");
   });
   it("keeps the Phase 1.5 reason for Needs a look and says same-post otherwise", () => {
-    expect(differenceLevel({ ...ok, barDiffer: 1 }).reason).toBe("status-bar-differs");
-    expect(differenceLevel({ ...ok, bodyDiffer: 10 }).reason).toBe("body-differs");
-    expect(differenceLevel({ ...ok, barTiles: 2 }).reason).toBe("status-bar-missing");
-    expect(differenceLevel({ ...ok, bodyDiffer: 200, barDiffer: 60 })).toEqual({ verdict: "same-post", reason: "same-post" });
+    expect(differenceLevel({ ...ok, barDiffer: 1 }, on).reason).toBe("status-bar-differs");
+    expect(differenceLevel({ ...ok, bodyDiffer: 10 }, on).reason).toBe("body-differs");
+    expect(differenceLevel({ ...ok, barTiles: 2 }, on).reason).toBe("status-bar-missing");
+    expect(differenceLevel({ ...ok, bodyDiffer: 200, barDiffer: 60 }, on)).toEqual({ verdict: "same-post", reason: "same-post" });
   });
   it("boundaries are exact for awkward tile counts (no floating-point drift)", () => {
     // 0.5% of 600 = 3; 20% of 35 = 7; 5% of 20 = 1; 50% of 7 = 3.5
@@ -96,5 +105,28 @@ describe("Phase 1.6 data layer: Same post, different screenshot", () => {
     const rows = exportRows(all);
     expect(rows[1]!.slice(6, 10)).toEqual(["Same post, different screenshot (#1)", "vs #1: ev same-post", `#1 ${all.find((s) => s.name === "A")!.id} A @a (same post, different screenshot)`, "pending"]);
     expect(rows[0]![6]).toBe("Not flagged");
+  });
+});
+
+describe("Phase 1.6 fallback: Needs a look sorted by strongest match", () => {
+  const r = (body: [number, number] | null, bar: [number, number], inl: number) =>
+    ({ verdict: "needs-a-look", metrics: { contentInliers: inl }, evidence: [], reasons: [],
+      difference: body ? { aligned: true, body: { tiles: body[1], differ: body[0] }, bar: { tiles: bar[1], differ: bar[0] } } : { aligned: false, body: { tiles: 0, differ: 0 }, bar: { tiles: 0, differ: 0 } } }) as unknown as CompareResult;
+  it("fewer differing content areas first, then status bar, then more matching features; not lined up last", async () => {
+    const { compareMatchStrength, sortByStrongestMatch } = await import("../src/data/logic");
+    expect(compareMatchStrength(r([2, 400], [0, 80], 100), r([20, 400], [0, 80], 900))).toBeLessThan(0);
+    expect(compareMatchStrength(r([2, 400], [1, 80], 100), r([2, 400], [5, 80], 100))).toBeLessThan(0);
+    expect(compareMatchStrength(r([2, 400], [1, 80], 500), r([2, 400], [1, 80], 100))).toBeLessThan(0);
+    expect(compareMatchStrength(r(null, [0, 0], 900), r([300, 400], [80, 80], 10))).toBeGreaterThan(0);
+    const st = new MemoryStore();
+    const c = await createCampaign(st, { name: "C", rules: "", endsAt: "2027-03-31" });
+    const first = await submitProof(st, c.id, { name: "A", handle: "a", proofUrl: "", imageSrc: "/a.jpg" }, async () => [], new Date(Date.UTC(2026, 11, 20, 10, 0)));
+    const mk = (name: string, min: number, res: CompareResult) => submitProof(st, c.id, { name, handle: name, proofUrl: "", imageSrc: "/x.jpg" }, async () => [{ otherId: first.id, result: res }], new Date(Date.UTC(2026, 11, 20, 10, min)));
+    await mk("weak", 1, r([200, 400], [40, 80], 300));
+    await mk("strong", 2, r([1, 400], [2, 80], 250));
+    await mk("unaligned", 3, r(null, [0, 0], 900));
+    const all = await st.listSubmissions(c.id);
+    const look = all.filter((s) => inQueueFilter(s, "needs-a-look"));
+    expect(sortByStrongestMatch(look, all).map((s) => s.name)).toEqual(["strong", "weak", "unaligned"]);
   });
 });

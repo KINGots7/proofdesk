@@ -4,8 +4,8 @@
  *   npx tsx scripts/eval-stage2.ts --report <first-stage report.json> --datasets synthetic,real --levels delivered,whatsapp
  *                                  --out eval/out/report-stage2-{level}.json
  *
- * Phase 1.6: the level now comes from the Phase 1.6 rule (differenceLevel), so it can also be "same-post" (Same post,
- * different screenshot: not flagged). scripts/apply-phase16.ts re-applies the rule to rows written before Phase 1.6.
+ * Phase 1.6: with --phase16 the level comes from the Phase 1.6 rule, so it can also be "same-post" (Same post,
+ * different screenshot: not flagged). The Phase 1.6 same-post run (samepost3) used it; the app ships with it off. scripts/apply-phase16.ts re-applies the rule to rows written before Phase 1.6.
  * Reads the per-pair rows written by scripts/eval.ts (first stage, unchanged since Phase 1: its rows carry the first
  * stage's verdict, OCR included). For every row the first stage flagged (verdict != "not-flagged") it runs the second
  * stage on the 585 px greyscale images of the two proofs at that compression level and replaces the verdict with the
@@ -24,6 +24,8 @@ const arg = (k: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? a
 const REPORT = arg("report") ?? "eval/out/report.json";
 const OUT = arg("out") ?? "eval/out/report-stage2-{level}.json";
 const datasets = (arg("datasets") ?? "synthetic,real").split(",");
+/** Phase 1.6 rule ("same-post" level). The app ships with it off (fallback); the Phase 1.6 eval ran with it on. */
+const phase16 = argv.includes("--phase16");
 const levels = (arg("levels")?.split(",") ?? [...LEVELS]) as Level[];
 
 type Row = { a: string; b: string; verdict?: string; verdict1?: string; diff?: unknown; [k: string]: unknown };
@@ -62,7 +64,7 @@ async function main() {
       const outRows: Row[] = [];
       for (const r of rows) {
         if (!r.verdict || r.verdict === "not-flagged") { outRows.push(r); continue; }
-        const diff = differenceCheck(await grey(r.a), await grey(r.b));
+        const diff = differenceCheck(await grey(r.a), await grey(r.b), phase16 ? { diffSamePost: true } : undefined);
         outRows.push({ ...r, verdict1: r.verdict, verdict: diff.verdict, diff: { reason: diff.reason, inliers: diff.inliers, body: diff.body, bar: diff.bar, overlap: diff.overlap } });
         if (++k % 250 === 0) log(`${ds}/${level}: ${k}/${flagged.length} flagged pairs (${((Date.now() - t) / k).toFixed(0)} ms/pair)`);
       }

@@ -143,8 +143,34 @@ export interface MatchView {
   verdict: Verdict;
 }
 
-const byStrength = (x: MatchView, y: MatchView) =>
-  RANK[y.verdict] - RANK[x.verdict] || (y.ref.result.metrics?.contentInliers ?? 0) - (x.ref.result.metrics?.contentInliers ?? 0);
+/**
+ * How strong a match is, for ordering (Phase 1.6 fallback: "Needs a look" sorted by strongest match). Compared in
+ * order: share of differing content areas in the difference check (lower = stronger; not lined up / not run = weakest),
+ * then share of differing status-bar areas, then first-stage matching features (more = stronger).
+ */
+export function compareMatchStrength(a: CompareResult, b: CompareResult): number {
+  const frac = (r: CompareResult, part: "body" | "bar") => {
+    const d = r.difference;
+    if (!d || !d.aligned || !d[part].tiles) return 2;
+    return d[part].differ / d[part].tiles;
+  };
+  return frac(a, "body") - frac(b, "body") || frac(a, "bar") - frac(b, "bar") || (b.metrics?.contentInliers ?? 0) - (a.metrics?.contentInliers ?? 0);
+}
+
+const byStrength = (x: MatchView, y: MatchView) => RANK[y.verdict] - RANK[x.verdict] || compareMatchStrength(x.ref.result, y.ref.result);
+
+/**
+ * Queue order for the "Needs a look" filter: strongest match first (compareMatchStrength of each submission's
+ * strongest own match), so the closest pairs are reviewed first.
+ */
+export function sortByStrongestMatch(subs: Submission[], all: Submission[]): Submission[] {
+  const top = new Map(subs.map((s) => [s.id, ownMatches(s, all)[0]]));
+  return [...subs].sort((a, b) => {
+    const ta = top.get(a.id), tb = top.get(b.id);
+    if (!ta || !tb) return ta ? -1 : tb ? 1 : 0;
+    return compareMatchStrength(ta.ref.result, tb.ref.result) || b.submittedAt.localeCompare(a.submittedAt);
+  });
+}
 
 /**
  * The submission's own matches against EARLIER submissions (the only ones that flag it), strongest first.

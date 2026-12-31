@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Nav from "@/components/Nav";
 import { STATUS_LABEL, useImageUrl } from "@/components/hooks";
 import { browserStore } from "@/data/idb";
-import { QUEUE_FILTERS, allowedActions, inQueueFilter, laterMatches, ownMatches, review, submissionNumbers, submissionVerdict, submitProof, verdictWord, type QueueFilter, type ReviewAction } from "@/data/logic";
+import { QUEUE_FILTERS, allowedActions, inQueueFilter, laterMatches, ownMatches, review, submissionNumbers, sortByStrongestMatch, submissionVerdict, submitProof, verdictWord, type QueueFilter, type ReviewAction } from "@/data/logic";
 import type { Campaign, Submission } from "@/data/types";
 import { csvFileName, parseMappingCsv, planBatch, submissionsCsv, type BatchPlanItem } from "@/data/csv";
 import { engineChecker, ensureDemo } from "@/lib/check";
@@ -228,7 +228,9 @@ export default function Dashboard() {
   useEffect(() => { setOrigin(window.location.origin); load(); }, [load]);
   const counts = useMemo(() => Object.fromEntries(QUEUE_FILTERS.map((f) => [f, subs.filter((s) => inQueueFilter(s, f)).length])), [subs]);
   const num = useMemo(() => submissionNumbers(subs), [subs]);
-  const shown = subs.filter((s) => inQueueFilter(s, filter));
+  const filtered = subs.filter((s) => inQueueFilter(s, filter));
+  // Phase 1.6 fallback: "Needs a look" is sorted by strongest match (closest pairs first); other filters newest first
+  const shown = filter === "needs-a-look" ? sortByStrongestMatch(filtered, subs) : filtered;
   // Phase 1.6: outside their own filter, "same post" submissions sit in a collapsed group at the end of the list (count always shown)
   const grouped = filter !== "same-post";
   const mainRows = grouped ? shown.filter((s) => !isSamePost(s)) : shown;
@@ -287,15 +289,15 @@ export default function Dashboard() {
         <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
           {QUEUE_FILTERS.filter((f) => f !== "same-post").map((f) => (
             <button key={f} className="btn" style={{ padding: "5px 12px", fontSize: 13, background: filter === f ? "var(--accent-soft)" : undefined, borderColor: filter === f ? "var(--accent)" : undefined }} onClick={() => setFilter(f)}>
-              {FILTER_LABEL[f]} ({counts[f]})
+              {FILTER_LABEL[f]} ({counts[f]}){f === "needs-a-look" && filter === f ? " · strongest match first" : ""}
             </button>
           ))}
-          <span aria-hidden style={{ borderLeft: "1px solid var(--line)", margin: "0 4px" }} />
+          {(counts["same-post"] ?? 0) > 0 && <><span aria-hidden style={{ borderLeft: "1px solid var(--line)", margin: "0 4px" }} />
           <button className="btn" data-testid="filter-same-post" title="Not flagged: the first check matched these, the difference check found clear differences. Shown so you can check."
             style={{ padding: "5px 12px", fontSize: 13, color: "#334155", borderStyle: "dashed", background: filter === "same-post" ? "#f1f5f9" : undefined, borderColor: filter === "same-post" ? "#475569" : undefined }}
             onClick={() => { setFilter("same-post"); setSameOpen(true); }}>
             {FILTER_LABEL["same-post"]} ({counts["same-post"]}) · not flagged
-          </button>
+          </button></>}
         </div>
         <div className="dash-grid">
           <div className="queue">

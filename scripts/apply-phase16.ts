@@ -22,7 +22,7 @@ type Row = { a: string; b: string; verdict: string; verdict1?: string; verdict15
 export function phase16Verdict(r: Row): string {
   if (!r.verdict1 || r.verdict1 === "not-flagged" || !r.diff) return r.verdict;
   const d = r.diff;
-  return differenceLevel({ aligned: d.reason !== "not-aligned", bodyTiles: d.body.tiles, bodyDiffer: d.body.differ, barTiles: d.bar.tiles, barDiffer: d.bar.differ }).verdict;
+  return differenceLevel({ aligned: d.reason !== "not-aligned", bodyTiles: d.body.tiles, bodyDiffer: d.body.differ, barTiles: d.bar.tiles, barDiffer: d.bar.differ }, { diffSamePost: true }).verdict;
 }
 
 async function main() {
@@ -51,7 +51,7 @@ async function main() {
         for (let i = 0; i < flagged.length && k < verifyN; i += step, k++) {
           const r = flagged[i]!;
           const g = async (id: string) => greyForDifference(await loadImageFile(await applyLevel(items.get(id)!.file, level)));
-          const fresh = differenceCheck(await g(r.a), await g(r.b));
+          const fresh = differenceCheck(await g(r.a), await g(r.b), { diffSamePost: true });
           if (fresh.verdict === r.verdict && fresh.body.differ === r.diff!.body.differ && fresh.bar.differ === r.diff!.bar.differ) same++;
           else console.log(`  verify mismatch ${r.a}|${r.b}: stored ${r.verdict} ${JSON.stringify(r.diff)} fresh ${fresh.verdict} ${JSON.stringify({ body: fresh.body, bar: fresh.bar })}`);
         }

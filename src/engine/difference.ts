@@ -366,7 +366,8 @@ export function differenceLevel(
   else if (m.barTiles < cfg.diffBarMinTiles) reason = "status-bar-missing";
   else if (m.barDiffer > 0) reason = "status-bar-differs";
   else return { verdict: "likely-copy", reason: "match" };
-  // Phase 1.6
+  // Phase 1.6 (off by default since its evaluation: config diffSamePost)
+  if (!cfg.diffSamePost) return look(reason);
   const barReadable = m.barTiles >= cfg.diffBarMinTiles;
   const a = atMost(m.bodyDiffer, m.bodyTiles, cfg.diffLookBodyStrictFrac) && (!barReadable || atMost(m.barDiffer, m.barTiles, cfg.diffLookBarLooseFrac));
   const b = barReadable && atMost(m.barDiffer, m.barTiles, cfg.diffLookBarStrictFrac) && atMost(m.bodyDiffer, m.bodyTiles, cfg.diffLookBodyLooseFrac);

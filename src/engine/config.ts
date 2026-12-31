@@ -99,6 +99,13 @@ export const DEFAULT_CONFIG = {
    * otherwise "Same post, different screenshot" (verdict "same-post": not flagged, shown in its own filter).
    * Status bar readable = at least diffBarMinTiles status-bar tiles visible in both images.
    */
+  /**
+   * Phase 1.6 result (docs/eval-results.md, "Phase 1.6"): the rule missed its pre-registered catch mark on the new
+   * same-post set (44/50 = 88% < 90% at every level), so per the reviewer's fallback the app keeps the Phase 1.5 rule:
+   * this switch is OFF and every flagged pair that is not Likely copy is Needs a look. The Phase 1.6 code stays for the
+   * record and the eval (scripts pass { diffSamePost: true }).
+   */
+  diffSamePost: false,
   diffLookBodyStrictFrac: 0.005,
   diffLookBarLooseFrac: 0.5,
   diffLookBarStrictFrac: 0.05,

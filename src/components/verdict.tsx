@@ -93,7 +93,9 @@ export function WhatsDifferent({ r }: { r: CompareResult }) {
         </ul>
       )}
       <p className="muted" style={{ margin: "6px 0 0", fontSize: 12 }}>
-        Likely copy needs at most 1% of content areas to differ and a matching status bar. Needs a look: content differs at most 0.5% (status bar unreadable or at most half of it differs), or status bar differs at most 5% and content at most 20%, or the images could not be lined up. Anything else the first check matched is Same post, different screenshot (not flagged).
+        {d.verdict === "same-post"
+          ? "Likely copy needs at most 1% of content areas to differ and a matching status bar. Needs a look: content differs at most 0.5% (status bar unreadable or at most half of it differs), or status bar differs at most 5% and content at most 20%, or the images could not be lined up. Anything else the first check matched is Same post, different screenshot (not flagged)."
+          : "Likely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look."}
       </p>
     </div>
   );
