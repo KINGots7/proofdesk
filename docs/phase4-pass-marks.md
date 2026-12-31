@@ -48,3 +48,13 @@ reported as the author, input/output tokens and cost per check at the eu-north-1
 /workspace/proofdesk-spike/.venv/bin/python eval/generator/rules30.py      # images git-ignored; SHA256SUMS committed
 BEDROCK_REGION=eu-north-1 BEDROCK_MODEL_ID=amazon.nova-lite-v1:0 npx tsx scripts/eval-rules30.ts
 ```
+
+## Addendum (before any test image was sent to the model)
+
+Generating the set and looking at the images by eye showed a generator bug: the demo renderer's feed scrolls under the
+fixed app bar and tabs, so on many proofs the post's author line was hidden (only the app bar's handle showed), and
+the "cropped" proofs still showed the app bar's handle. Fixed in `eval/generator/rules30.py` so the set matches the
+table above: each proof's scroll keeps the whole author line visible, and the cropped proofs lose everything above and
+including the author line. Pass marks, reader and comparison are unchanged. Handles in the set changed because the
+random sequence changed. No image had been sent to Bedrock before this fix (the only call so far was the test call on
+demo proof #100).

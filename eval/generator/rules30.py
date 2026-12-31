@@ -46,15 +46,28 @@ OTHER_TAG = ["#FakechainVault", "#DemoLaunch"]
 class Shooter(g.Renderer):
     """Renderer that can also return the bottom of the main post's author line (device pixels)."""
 
-    def shot_with_line(self, s):
+    def _page(self, s):
         key = (s["vw"], s["vh"], s["dsf"])
         if key not in self.pages:
             self.pages[key] = self.browser.new_page(viewport={"width": s["vw"], "height": s["vh"]}, device_scale_factor=s["dsf"])
         pg = self.pages[key]
         pg.set_content(g.render_html(s), wait_until="load")
+        return pg
+
+    def shot_with_line(self, s, rng):
+        """The feed scrolls under the fixed app bar and tabs: measure the author line at scroll 0, then pick a scroll
+        that keeps the whole author line visible (fix found by eye before any model call; see docs/phase4-pass-marks.md)."""
+        s["scroll"] = 0
+        pg = self._page(s)
+        top = pg.evaluate("document.querySelector('.scroller').getBoundingClientRect().top")
         box = pg.locator(".post .body > div").first.bounding_box()
+        s["scroll"] = rng.randint(0, max(0, int(box["y"] - top) - 4))
+        pg = self._page(s)
+        box = pg.locator(".post .body > div").first.bounding_box()
+        if box["y"] < top:
+            raise RuntimeError("author line hidden")
         im = Image.open(io.BytesIO(pg.screenshot(type="png"))).convert("RGB")
-        return im, (box["y"] + box["height"]) * s["dsf"] if box else None
+        return im, (box["y"] + box["height"]) * s["dsf"]
 
 
 def main():
@@ -92,10 +105,8 @@ def main():
             text = s["post"]["text"] + extra + tags
             s["post"] = dict(s["post"], name=f"Demo {first}", handle=author, text=text)
             s["username"] = viewer
-            im, line_bottom = r.shot_with_line(s)
+            im, line_bottom = r.shot_with_line(s, rng)
             if cat == "cropped":
-                if line_bottom is None:
-                    raise RuntimeError("author line not found")
                 im = im.crop((0, int(line_bottom) + 4, im.width, im.height))
             id_ = f"r{k + 1:02d}"
             g.save_jpeg(im, img_dir / f"{id_}.jpg")
