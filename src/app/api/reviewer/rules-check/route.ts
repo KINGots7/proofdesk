@@ -2,10 +2,11 @@
  * Phase 4, reviewer: POST { submissionId } -> "Check rules" for one proof (AI reading + plain-code comparison).
  * Ownership is checked with the reviewer's own token (row level security); see src/server/rules-check-route.ts.
  * GET ?submissionId= returns the saved reading only (never calls the model).
+ * Phase 5: without the Bedrock integration (production) both answer 404 before touching the database.
  */
 import { adminClient, userClient } from "@/server/backend";
 import { readProof } from "@/server/ai-read";
-import { runRulesCheck, type RulesCheckDeps, type SavedCheck } from "@/server/rules-check-route";
+import { NOT_CONNECTED, bedrockConnected, runRulesCheck, type RulesCheckDeps, type SavedCheck } from "@/server/rules-check-route";
 import { readObject } from "@/server/s3";
 import { MAX_IMAGE_BYTES, bearer, imageKey, isUuid } from "@/server/validate";
 import { compareRules } from "@/lib/rules-check";
@@ -52,6 +53,7 @@ async function body(req: Request): Promise<string | null> {
 }
 
 export async function POST(req: Request) {
+  if (!bedrockConnected()) return Response.json(NOT_CONNECTED, { status: 404 });
   const jwt = bearer(req.headers.get("authorization"));
   if (!jwt) return Response.json({ error: "Sign in first" }, { status: 401 });
   const id = await body(req);
@@ -66,6 +68,7 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
+  if (!bedrockConnected()) return Response.json(NOT_CONNECTED, { status: 404 });
   const jwt = bearer(req.headers.get("authorization"));
   if (!jwt) return Response.json({ error: "Sign in first" }, { status: 401 });
   const id = new URL(req.url).searchParams.get("submissionId");

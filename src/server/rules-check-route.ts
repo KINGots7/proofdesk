@@ -37,6 +37,16 @@ export interface RulesCheckBody {
   checkedAt: string;
 }
 
+/**
+ * Phase 5: Bedrock is connected only when the integration's variables are present at runtime (preview). Without them
+ * (production) the rules-check route answers 404 before it reads the request, signs anything in or touches the database.
+ */
+export function bedrockConnected(env: Record<string, string | undefined> = process.env): boolean {
+  return !!env.BEDROCK_MODEL_ID && !!env.BEDROCK_REGION;
+}
+
+export const NOT_CONNECTED = { error: "Not found" } as const;
+
 export async function runRulesCheck(submissionId: string, deps: RulesCheckDeps): Promise<{ status: number; body: RulesCheckBody | { error: string } }> {
   const proof = await deps.loadProof(submissionId);
   if (!proof || proof.status === "uploading") return { status: 404, body: { error: "Proof not found" } };

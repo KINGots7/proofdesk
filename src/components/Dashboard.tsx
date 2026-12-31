@@ -240,6 +240,20 @@ function BatchPanel({ busy, onImport, onClose }: { busy: boolean; onImport: (fil
   );
 }
 
+/**
+ * Phase 5: read the campaign and its submissions (newest first) and return them together, so the queue is never shown
+ * with a campaign but without its submissions ("All (0)", "No submissions yet" while they are still loading).
+ */
+export async function loadQueue(store: Pick<Store, "getCampaign" | "listSubmissions">, id: string): Promise<{ campaign: Campaign | null; list: Submission[] }> {
+  const [campaign, list] = await Promise.all([store.getCampaign(id), store.listSubmissions(id)]);
+  return { campaign: campaign ?? null, list: [...list].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)) };
+}
+
+/** The queue's empty row: "Loading…" until the submissions are in, then "No submissions yet". */
+export function EmptyQueueRow({ loaded }: { loaded: boolean }) {
+  return <tr><td colSpan={3} className="muted">{loaded ? "No submissions yet. Share the submission link." : "Loading…"}</td></tr>;
+}
+
 export default function Dashboard({ id, store, mode }: { id: string; store: Store; mode: "local" | "cloud" }) {
   const [c, setC] = useState<Campaign | null | undefined>(undefined);
   const [subs, setSubs] = useState<Submission[]>([]);
@@ -252,11 +266,15 @@ export default function Dashboard({ id, store, mode }: { id: string; store: Stor
   const [sameOpen, setSameOpen] = useState(false);
   const [checking, setChecking] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const load = useCallback(async () => {
     if (mode === "local" && id === "demo") await ensureDemo(store);
-    setC((await store.getCampaign(id)) ?? null);
-    const list = (await store.listSubmissions(id)).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+    // Phase 5: the campaign and its submissions are shown together, so the page says "Loading…" until both are in
+    // (it used to show the campaign with "All (0)" and "No submissions yet" while the submissions were loading).
+    const { campaign, list } = await loadQueue(store, id);
     setSubs(list);
+    setLoaded(true);
+    setC(campaign);
     const sel0 = new URLSearchParams(window.location.search).get("sel");
     setSel((cur) => cur ?? (sel0 && list.some((x) => x.id === sel0) ? sel0 : null) ?? list.find((x) => x.status === "flagged")?.id ?? list[0]?.id ?? null);
   }, [id, store, mode]);
@@ -330,7 +348,7 @@ export default function Dashboard({ id, store, mode }: { id: string; store: Stor
   return (
     <StoreContext.Provider value={store}>
       <Nav />
-      <main className="wrap" data-ready={subs.length ? "true" : "false"}>
+      <main className="wrap" data-ready={loaded && subs.length ? "true" : "false"} data-loaded={loaded ? "true" : "false"}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 24, flexWrap: "wrap", marginBottom: 20 }}>
           <div style={{ flex: "1 1 300px", minWidth: 0 }}>
             <h1 style={{ margin: "0 0 4px", fontSize: 26 }}>{c.name}</h1>
@@ -361,7 +379,7 @@ export default function Dashboard({ id, store, mode }: { id: string; store: Stor
         {batch && <p className="muted">{batch}</p>}
         {checking && <p className="muted" data-testid="cloud-checking">{checking}</p>}
         <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          {QUEUE_FILTERS.filter((f) => f !== "same-post").map((f) => (
+          {!loaded ? <span className="muted" data-testid="queue-loading">Loading…</span> : QUEUE_FILTERS.filter((f) => f !== "same-post").map((f) => (
             <button key={f} className="btn" style={{ padding: "5px 12px", fontSize: 13, background: filter === f ? "var(--accent-soft)" : undefined, borderColor: filter === f ? "var(--accent)" : undefined }} onClick={() => setFilter(f)}>
               {FILTER_LABEL[f]} ({counts[f]}){f === "needs-a-look" && filter === f ? " · strongest match first" : ""}
             </button>
@@ -389,7 +407,7 @@ export default function Dashboard({ id, store, mode }: { id: string; store: Stor
                   </tr>
                 )}
                 {sameOpen && sameRows.map(row)}
-                {shown.length === 0 && <tr><td colSpan={3} className="muted">No submissions yet. Share the submission link.</td></tr>}
+                {shown.length === 0 && <EmptyQueueRow loaded={loaded} />}
               </tbody>
             </table>
           </div>
