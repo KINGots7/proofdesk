@@ -69,3 +69,10 @@ export async function countPrefix(prefix: string): Promise<number> {
   const page = await s3().send(new ListObjectsV2Command({ Bucket: bucket(), Prefix: prefix, MaxKeys: 1000 }));
   return page.KeyCount ?? 0;
 }
+
+/** Phase 4: the whole object (a proof image, at most MAX_IMAGE_BYTES by the upload rules), for the AI rule check. */
+export async function readObject(key: string, maxBytes: number): Promise<Uint8Array> {
+  const r = await s3().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
+  if (Number(r.ContentLength ?? 0) > maxBytes) throw new Error("The image is larger than allowed");
+  return new Uint8Array(await r.Body!.transformToByteArray());
+}

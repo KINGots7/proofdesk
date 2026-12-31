@@ -58,7 +58,28 @@ export function TechnicalDetails({ r, whatsDifferentShown, signals }: { r: Compa
       <EvidenceList r={r} whatsDifferentShown={whatsDifferentShown} />
       <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Signals</h3>
       <div className="xscroll">{signals}</div>
+      <RuleFootnote r={r} />
     </details>
+  );
+}
+
+/** Phase 4: the "Likely copy needs at most 1% ..." rule, moved from under "What's different" into Technical details. */
+export function ruleFootnote(r: CompareResult): string | null {
+  const d = r.difference;
+  if (!d) return null;
+  return d.verdict === "same-post"
+    ? "Likely copy needs at most 1% of content areas to differ and a matching status bar. Needs a look: content differs at most 0.5% (status bar unreadable or at most half of it differs), or status bar differs at most 5% and content at most 20%, or the images could not be lined up. Anything else the first check matched is Same post, different screenshot (not flagged)."
+    : "Likely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.";
+}
+
+function RuleFootnote({ r }: { r: CompareResult }) {
+  const t = ruleFootnote(r);
+  if (!t) return null;
+  return (
+    <>
+      <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Rule</h3>
+      <p data-testid="rule-footnote" className="muted" style={{ margin: 0, fontSize: 12 }}>{t}</p>
+    </>
   );
 }
 
@@ -118,11 +139,6 @@ export function WhatsDifferent({ r }: { r: CompareResult }) {
           </li>
         </ul>
       )}
-      <p className="muted" style={{ margin: "6px 0 0", fontSize: 12 }}>
-        {d.verdict === "same-post"
-          ? "Likely copy needs at most 1% of content areas to differ and a matching status bar. Needs a look: content differs at most 0.5% (status bar unreadable or at most half of it differs), or status bar differs at most 5% and content at most 20%, or the images could not be lined up. Anything else the first check matched is Same post, different screenshot (not flagged)."
-          : "Likely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look."}
-      </p>
     </div>
   );
 }
