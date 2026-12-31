@@ -21,6 +21,9 @@ const OUTCOME_COLOR: Record<RuleOutcome, string> = {
   "Check by eye": "#b45309",
 };
 
+/** Handles are long single words: let them break so the table fits a 390 px screen. */
+const WRAP = { overflowWrap: "anywhere" as const, wordBreak: "break-word" as const };
+
 export function OutcomePill({ o }: { o: RuleOutcome }) {
   return <span data-testid="rules-outcome" style={{ display: "inline-block", padding: "1px 9px", borderRadius: 999, fontSize: 12, fontWeight: 600, color: "#fff", background: OUTCOME_COLOR[o], whiteSpace: "nowrap" }}>{o}</span>;
 }
@@ -34,11 +37,11 @@ export function RulesResultView({ result, reading, saved }: { result: RulesResul
         {saved && <span className="muted" style={{ fontSize: 12 }} data-testid="saved-label">{saved}</span>}
       </div>
       <div className="xscroll">
-        <table className="q" style={{ fontSize: 13, minWidth: 360 }}>
+        <table className="q" style={{ fontSize: 13, width: "100%", tableLayout: "auto" }}>
           <thead><tr><th>Rule</th><th>Expected</th><th>AI read</th><th>Result</th></tr></thead>
           <tbody>
             {result.lines.map((l) => (
-              <tr key={l.label}><td>{l.label}</td><td>{l.expected}</td><td>{l.found ?? <span className="muted">not found</span>}</td><td><OutcomePill o={l.outcome} /></td></tr>
+              <tr key={l.label}><td style={WRAP}>{l.label}</td><td style={WRAP}>{l.expected}</td><td style={WRAP}>{l.found ?? <span className="muted">not found</span>}</td><td><OutcomePill o={l.outcome} /></td></tr>
             ))}
           </tbody>
         </table>

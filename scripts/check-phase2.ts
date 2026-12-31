@@ -5,7 +5,7 @@
  *
  *   ACCOUNTS_FILE=<chmod 600 file with A_EMAIL, A_PASSWORD, B_EMAIL, B_PASSWORD lines> \
  *   AMPLIFY_BACKEND_URL=... AMPLIFY_BACKEND_PUBLISHABLE_KEY=... APP_URL=https://<preview URL> \
- *   npx tsx scripts/check-phase2.ts [--keep] [--skip-expiry]
+ *   npx tsx scripts/check-phase2.ts [--keep] [--skip-expiry] [--no-delete]
  *
  * Passwords are read from the file and never printed. Test images are synthetic (eval/demoset). Every test campaign is
  * deleted at the end through the app's delete route unless --keep (then its id is printed for the browser check).
@@ -18,6 +18,8 @@ const URL_ = env("AMPLIFY_BACKEND_URL"), KEY = env("AMPLIFY_BACKEND_PUBLISHABLE_
 const acc = Object.fromEntries(readFileSync(env("ACCOUNTS_FILE"), "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]));
 const keep = process.argv.includes("--keep");
 const skipExpiry = process.argv.includes("--skip-expiry");
+// Phase 4: --no-delete keeps every test campaign (standing rule: no campaign is deleted); the three deletion items are skipped
+const noDelete = process.argv.includes("--no-delete");
 
 let pass = 0, failN = 0;
 const results: string[] = [];
@@ -78,7 +80,8 @@ async function main() {
   // --- contributor upload (public routes) and its rules
   const pub = await fetch(`${APP}/api/public/campaigns/${CA}`);
   const pubJ = (await pub.json()) as Record<string, unknown>;
-  check("public campaign route returns only name, rules, endsAt", pub.status === 200 && Object.keys(pubJ).sort().join() === "endsAt,name,rules");
+  // Phase 4: where the AI rule check is on (preview), the public route also returns the campaign's Must include list
+  check("public campaign route returns only name, rules, endsAt (and mustInclude, Phase 4)", pub.status === 200 && ["endsAt,name,rules", "endsAt,mustInclude,name,rules"].includes(Object.keys(pubJ).sort().join()));
   const s1 = await upload(CA, "public/demo/d005.jpg");
   check("contributor upload: start 200, PUT 200, complete 200", s1.start === 200 && s1.put === 200 && s1.complete === 200, `${s1.start}/${s1.put}/${s1.complete}`);
   check("presigned PUT link expires in 120 s", /X-Amz-Expires=120\b/.test(s1.url));
@@ -158,6 +161,12 @@ async function main() {
   }
 
   // --- deletion: B's campaign now; A's at the end (or kept for the browser check)
+  if (noDelete) {
+    console.log(`SKIP  deletion items (--no-delete): kept test campaigns ${CA} and ${CB}`);
+    console.log(`\n${pass} passed, ${failN} failed, 3 skipped`);
+    process.exitCode = failN ? 1 : 0;
+    return;
+  }
   const dB = await fetch(`${APP}/api/reviewer/campaigns/${CB}`, { method: "DELETE", headers: { authorization: `Bearer ${B.jwt}` } });
   check("B deletes B's own campaign", dB.status === 200);
   if (keep) {
