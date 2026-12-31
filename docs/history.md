@@ -9,7 +9,8 @@ Moved from the README in Phase 5 (2026-12-31). Each section was written when its
 The rules-check route answers 404 before touching the database when Bedrock is not connected; the review queue shows
 "Loading…" until a campaign's submissions are loaded (it used to show "All (0)" and "No submissions yet" for a moment);
 the README was rewritten and this history moved here; deleting a campaign was retested on preview with a saved AI
-result; the Phase 4 migration reached production with the Phase 5 deploy (Bedrock is not connected there). Log:
+result (14/14); preview deploy 3d0xd8r51a, production deploy 95bp1if6cj, which applied the Phase 4 migration (Bedrock is
+not connected there; the rules-check route answers 404 and no AI feature shows). Log:
 [15-phase5.md](skill-session-logs/15-phase5.md). After Phase 5 the project is frozen: bug fixes only.
 
 ## Phase 4: Check rules with Amazon Nova Lite (preview only; pass marks missed, so Bedrock is left out)

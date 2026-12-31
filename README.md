@@ -43,7 +43,7 @@ Every pass mark was committed before the test set it was measured on existed, an
 | "Same post, different screenshot" level (Phase 1.6) | missed: 44 of 50 copies caught at every level (mark 90%), so it stays off |
 | Crop rescue (Phase 3C / 3D) | rule kept at 40 inliers: no change in honest results, 9 of 10 top crops caught on the test set |
 | Unit tests | `npx vitest run`: 21 files, 203 tests |
-| Row level security, uploads, limits (on the deployed preview) | Phase 2 checks 43/43 with `--no-delete` (46/46 with deletion), Phase 3A 36/36, Phase 4 32/32; deleting a campaign removes its proofs, images and saved AI results (Phase 5) |
+| Row level security, uploads, limits (on the deployed preview) | Phase 2 checks 43/43 with `--no-delete` (46/46 with deletion in Phase 3B), Phase 3A 36/36 (Phase 3B), Phase 4 32/32; deleting a campaign removes its proof, image and saved AI result, 14/14 (Phase 5) |
 | Pages (direct open and refresh, preview and production) | 15/15 |
 
 **Phase 4, AI "Check rules": missed, so left out.** We tried reading the post's author handle from each proof with
