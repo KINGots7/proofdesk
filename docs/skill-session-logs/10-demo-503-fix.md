@@ -72,3 +72,17 @@ $ python pages.py https://proofdesk.amplify.app
 ## Free-tier proof
 `docs/amplify-basic-plan.png` (Mohammed's Amplify usage page: Basic, overages off) added and referenced from
 docs/phase3b.md. Looked at the image: no account ID, email or name. Its PNG has no text metadata (IHDR, iCCP, IDAT, IEND only).
+
+## Health Action, run by hand after the production deploy
+```
+$ gh workflow run health.yml --ref main      # HEALTH_URL = https://proofdesk.amplify.app/api/health (repository variable)
+https://github.com/KINGots7/proofdesk/actions/runs/52946195926   conclusion: success (commit 89780e1)
+healthy: {"ok":true,"db":"ok","ms":472}
+/: HTTP 200   /demo: HTTP 200   /c/demo: HTTP 200   /demo/fool: HTTP 200
+```
+
+## Not checked
+- Signed-in views of /cloud and /cloud/c/<id>, and /s/<id> with a real campaign: these were only opened signed out or with
+  made-up IDs (so the phone-test campaign stays untouched). They all rendered on the server and in the browser.
+- Uploading through /c/demo/submit or /demo/fool after the fix (these pages were only opened and refreshed).
+- Browsers other than Chrome (headless, desktop size).
