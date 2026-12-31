@@ -10,7 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Nav from "@/components/Nav";
 import { STATUS_LABEL, useImageUrl } from "@/components/hooks";
 import type { Store } from "@/data/store";
-import { QUEUE_FILTERS, checkStoredSubmission, uncheckedInOrder, allowedActions, inQueueFilter, laterMatches, ownMatches, review, submissionNumbers, sortByStrongestMatch, submissionVerdict, submitProof, verdictWord, type QueueFilter, type ReviewAction } from "@/data/logic";
+import { QUEUE_FILTERS, checkStoredSubmission, isChecked, recheckSubmission, uncheckedInOrder, allowedActions, inQueueFilter, laterMatches, ownMatches, review, submissionNumbers, sortByStrongestMatch, submissionVerdict, submitProof, verdictWord, type QueueFilter, type ReviewAction } from "@/data/logic";
 import type { Campaign, Submission } from "@/data/types";
 import { csvFileName, parseMappingCsv, planBatch, submissionsCsv, type BatchPlanItem } from "@/data/csv";
 import { engineChecker, ensureDemo } from "@/lib/check";
@@ -54,11 +54,20 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
   };
   const acts = allowedActions(s);
   const n = (x: Submission) => num.get(x.id);
+  const [rechecking, setRechecking] = useState(false);
+  const canRecheck = isChecked(s) && s.source !== "demo";
+  const recheck = async () => {
+    setRechecking(true);
+    try { await recheckSubmission(store, s.id, engineChecker(store)); setError(""); onChange(); }
+    catch (e) { setError(`Check failed: ${e instanceof Error ? e.message : String(e)}`); }
+    finally { setRechecking(false); }
+  };
   return (
     <div data-testid="detail">
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0, fontSize: 19 }}><span className="muted" style={{ fontWeight: 400 }}>#{n(s)}</span> {s.name} <span className="muted" style={{ fontWeight: 400 }}>{s.handle}</span></h2>
         {s.status === "flagged" && m ? <VerdictBadge verdict={m.verdict} otherNumber={n(m.other)} /> : <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>}
+        {!isChecked(s) && <span className="pill" data-testid="not-checked" style={{ background: "#f1f5f9", color: "#475569" }}>Not checked yet</span>}
         {s.status !== "flagged" && m && <VerdictBadge verdict={m.verdict} otherNumber={n(m.other)} small />}
         <a href={s.proofUrl} style={{ fontSize: 13 }} target="_blank" rel="noreferrer">proof link</a>
         {s.redoCount > 0 && <span className="muted" style={{ fontSize: 13 }}>redo used</span>}
@@ -109,7 +118,7 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
         <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {src && <img src={src} alt="" style={{ width: 300, maxWidth: "100%", border: "1px solid #e5e7eb", borderRadius: 6 }} />}
-          <p className="muted">No match with earlier submissions. Submitted {fmtTime(s.submittedAt)}.</p>
+          <p className="muted">{isChecked(s) ? "No match with earlier submissions." : "Not checked yet: the duplicate check has not run on this proof."} Submitted {fmtTime(s.submittedAt)}.</p>
         </div>
       )}
       {later.length > 0 && (
@@ -127,6 +136,12 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
         <button className="btn primary" disabled={!acts.includes("approve")} onClick={() => act("approve")}>Approve</button>
         <button className="btn" disabled={!acts.includes("reject")} onClick={() => act("reject")}>Reject</button>
         <button className="btn" disabled={!acts.includes("redo")} onClick={() => act("redo")}>Ask for redo</button>
+        {canRecheck && (
+          <button className="btn" data-testid="recheck" disabled={rechecking} onClick={recheck}
+            title="Checks this proof again against the earlier submissions with the current duplicate check. Other proofs keep their result.">
+            {rechecking ? "Checking…" : "Run check again"}
+          </button>
+        )}
         {error && <span className="error" style={{ width: "100%" }}>{error}</span>}
       </div>
     </div>
@@ -139,6 +154,7 @@ function QueueStatus({ s, all, num }: { s: Submission; all: Submission[]; num: M
     const top = ownMatches(s, all)[0];
     if (top) return <VerdictBadge verdict="same-post" otherNumber={num.get(top.other.id)} small />;
   }
+  if (s.status === "pending" && !isChecked(s)) return <span className="pill" data-testid="not-checked" style={{ background: "#f1f5f9", color: "#475569" }}>Not checked yet</span>;
   if (s.status !== "flagged") return <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>;
   const top = ownMatches(s, all)[0];
   return top ? <VerdictBadge verdict={top.verdict} otherNumber={num.get(top.other.id)} small /> : <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>;

@@ -74,10 +74,18 @@ export async function submitProof(store: Store, campaignId: string, input: Submi
   };
   if (input.image) await store.putImage(sub.id, input.image);
   sub.matches = await check(sub, earlier, input.image);
+  sub.checked = !!input.image; // the checker needs the image; a link-only proof is not checked
   sub.status = statusFrom(sub.matches);
   await store.putSubmission(sub);
   return sub;
 }
+
+/**
+ * Phase 3C: a proof counts as checked only once the duplicate check really ran on it (`checked` true). Cloud proofs
+ * start unchecked (`checked` false) until a reviewer's browser checked them. Demo proofs (precomputed matches, no
+ * `checked` field) are checked.
+ */
+export const isChecked = (s: Submission): boolean => s.checked !== false;
 
 /**
  * Phase 2: the duplicate check of a submission that is already stored (cloud campaigns: the contributor uploaded the
@@ -93,6 +101,16 @@ export async function checkStoredSubmission(store: Store, sub: Submission, all: 
   if (s.status === "pending" || s.status === "flagged") s.status = statusFrom(s.matches);
   await store.putSubmission(s);
   return s;
+}
+
+/**
+ * Phase 3C "Run check again": re-checks ONE stored proof against the earlier ones with the current engine and saves the
+ * new matches (status only while undecided). Every other proof keeps the result it has.
+ */
+export async function recheckSubmission(store: Store, id: string, check: Checker): Promise<Submission> {
+  const sub = await store.getSubmission(id);
+  if (!sub) throw new Error("Submission not found");
+  return checkStoredSubmission(store, sub, await store.listSubmissions(sub.campaignId), check);
 }
 
 /** Phase 2: submissions still waiting for their duplicate check, oldest first. */
