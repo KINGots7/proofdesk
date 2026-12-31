@@ -13,13 +13,17 @@ import { GET_URL_REFRESH_MS } from "@/server/validate";
 /** A reviewer's GET link is reused only while younger than GET_URL_REFRESH_MS (links expire after 300 s). */
 export const isFreshLink = (l: { at: number } | undefined, now: number) => !!l && now - l.at < GET_URL_REFRESH_MS;
 
-interface CampaignRow { id: string; name: string; rules: string; ends_at: string; created_at: string }
+interface CampaignRow { id: string; name: string; rules: string; ends_at: string; created_at: string; must_include?: string[] | null }
 interface SubmissionRow {
   id: string; campaign_id: string; name: string; handle: string; proof_url: string; submitted_at: string; status: SubmissionStatus | "uploading";
   checked: boolean; matches: Submission["matches"]; reason: string | null; decided_at: string | null; redo_count: number; source: string;
 }
 
-const toCampaign = (r: CampaignRow): Campaign => ({ id: r.id, name: r.name, rules: r.rules, endsAt: r.ends_at, createdAt: r.created_at });
+const toCampaign = (r: CampaignRow): Campaign => ({ id: r.id, name: r.name, rules: r.rules, endsAt: r.ends_at, createdAt: r.created_at, mustInclude: r.must_include ?? [] });
+/** Phase 4: must_include is read and written only in builds with the AI rule check (the column comes with its migration). */
+const AI = process.env.AI_RULES_ENABLED === "1";
+const CAMPAIGN_COLS = `id, name, rules, ends_at, created_at${AI ? ", must_include" : ""}`;
+const mustCol = (m: string[] | undefined) => (AI ? { must_include: m ?? [] } : {});
 const toSubmission = (r: SubmissionRow): Submission => ({
   id: r.id, campaignId: r.campaign_id, name: r.name, handle: r.handle, proofUrl: r.proof_url, submittedAt: new Date(r.submitted_at).toISOString(),
   status: r.status === "uploading" ? "pending" : r.status, matches: r.matches ?? [], reason: r.reason ?? undefined, decidedAt: r.decided_at ?? undefined,
@@ -39,25 +43,25 @@ export class CloudStore implements Store {
   private fps = new Map<string, Fingerprint>();
 
   async putCampaign(c: Campaign) {
-    const { error } = await backend().from("campaigns").update({ name: c.name, rules: c.rules, ends_at: c.endsAt }).eq("id", c.id);
+    const { error } = await backend().from("campaigns").update({ name: c.name, rules: c.rules, ends_at: c.endsAt, ...mustCol(c.mustInclude) }).eq("id", c.id);
     if (error) fail("Could not save the campaign", error);
   }
   /** New campaign owned by the signed-in reviewer (owner_id is set by the database). */
-  async createCampaign(input: { name: string; rules: string; endsAt: string }): Promise<Campaign> {
-    const { data, error } = await backend().from("campaigns").insert({ name: input.name, rules: input.rules, ends_at: input.endsAt }).select("id, name, rules, ends_at, created_at").single();
+  async createCampaign(input: { name: string; rules: string; endsAt: string; mustInclude?: string[] }): Promise<Campaign> {
+    const { data, error } = await backend().from("campaigns").insert({ name: input.name, rules: input.rules, ends_at: input.endsAt, ...mustCol(input.mustInclude) }).select(CAMPAIGN_COLS).single();
     if (error && (error.code === "PT429" || (error as { status?: number }).status === 429)) throw new Error(error.message || "You have reached the campaign limit (20).");
     if (error || !data) fail("Could not create the campaign", error);
-    return toCampaign(data as CampaignRow);
+    return toCampaign(data as unknown as CampaignRow);
   }
   async getCampaign(id: string) {
-    const { data, error } = await backend().from("campaigns").select("id, name, rules, ends_at, created_at").eq("id", id).maybeSingle();
+    const { data, error } = await backend().from("campaigns").select(CAMPAIGN_COLS).eq("id", id).maybeSingle();
     if (error) fail("Could not load the campaign", error);
-    return data ? toCampaign(data as CampaignRow) : undefined;
+    return data ? toCampaign(data as unknown as CampaignRow) : undefined;
   }
   async listCampaigns() {
-    const { data, error } = await backend().from("campaigns").select("id, name, rules, ends_at, created_at").order("created_at", { ascending: false });
+    const { data, error } = await backend().from("campaigns").select(CAMPAIGN_COLS).order("created_at", { ascending: false });
     if (error) fail("Could not load your campaigns", error);
-    return (data as CampaignRow[]).map(toCampaign);
+    return (data as unknown as CampaignRow[]).map(toCampaign);
   }
   /** Reviewer writes: only the review columns (the table grants nothing else). */
   async putSubmission(s: Submission) {

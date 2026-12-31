@@ -16,6 +16,8 @@ import { engineChecker, ensureDemo } from "@/lib/check";
 import { ImageWithOverlay, SignalsTable, fmtTime } from "@/app/review/ReviewClient";
 import { CopyLinkRow } from "@/components/CopyLink";
 import { TechnicalDetails, VerdictBadge, VerdictIntro, WhatsDifferent } from "@/components/verdict";
+import { RulesCheck, aiRulesEnabled } from "@/components/RulesCheck";
+import { parseMustInclude } from "@/lib/rules-check";
 
 const FILTER_LABEL: Record<QueueFilter, string> = {
   all: "All", "likely-copy": "Likely copy", "needs-a-look": "Needs a look", pending: "Pending", approved: "Approved", rejected: "Rejected", "redo-requested": "Redo requested",
@@ -43,7 +45,7 @@ function Side({ s, label, side, result, mode }: { s: Submission; label: string; 
   return <ImageWithOverlay sub={{ id: s.id, src, name: s.name, handle: s.handle, submittedAt: s.submittedAt }} label={label} side={side} result={result} width={250} mode={mode} />;
 }
 
-function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submission[]; num: Map<string, number>; onChange: () => void; onSelect: (id: string) => void }) {
+function Detail({ s, all, num, onChange, onSelect, campaign, mode: storeMode }: { s: Submission; all: Submission[]; num: Map<string, number>; onChange: () => void; onSelect: (id: string) => void; campaign: Campaign; mode: "local" | "cloud" }) {
   const ms = useMemo(() => ownMatches(s, all), [s, all]);
   const later = useMemo(() => laterMatches(s, all), [s, all]);
   const [k, setK] = useState(0);
@@ -134,6 +136,7 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
           ))}
         </p>
       )}
+      {aiRulesEnabled() && <RulesCheck s={s} campaign={campaign} mode={storeMode} />}
       <div className="card" style={{ marginTop: 20, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required to reject, shown to the contributor)" className="reason" style={{ padding: "9px 12px", font: "inherit", border: "1px solid #d1d5db", borderRadius: 8 }} />
         <button className="btn primary" disabled={!acts.includes("approve")} onClick={() => act("approve")}>Approve</button>
@@ -332,6 +335,18 @@ export default function Dashboard({ id, store, mode }: { id: string; store: Stor
           <div style={{ flex: "1 1 300px", minWidth: 0 }}>
             <h1 style={{ margin: "0 0 4px", fontSize: 26 }}>{c.name}</h1>
             <p className="muted" style={{ margin: 0 }}>{c.demo ? "Demo campaign · synthetic screenshots, fake submitters · " : ""}{mode === "cloud" ? "Cloud campaign (only you can see it) · " : ""}Ends {c.endsAt}</p>
+            {aiRulesEnabled() && mode === "cloud" && (
+              <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }} data-testid="must-include-line">
+                Must include: {c.mustInclude?.length ? c.mustInclude.join(" ") : "nothing set"}{" "}
+                <button className="linkish" style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--accent)", cursor: "pointer" }} onClick={async () => {
+                  const t = window.prompt("Must include (@handles and #hashtags, separated by spaces):", (c.mustInclude ?? []).join(" "));
+                  if (t === null) return;
+                  const m = parseMustInclude(t);
+                  if (!m.ok) { window.alert(m.error); return; }
+                  try { await store.putCampaign({ ...c, mustInclude: m.items }); await load(); } catch (e) { window.alert(e instanceof Error ? e.message : String(e)); }
+                }}>Edit</button>
+              </p>
+            )}
           </div>
           <div style={{ fontSize: 13, flex: "1 1 320px", minWidth: 0, maxWidth: "100%" }}>
             <div className="muted" style={{ marginBottom: 4 }}>Submission link for contributors</div>
@@ -378,7 +393,7 @@ export default function Dashboard({ id, store, mode }: { id: string; store: Stor
               </tbody>
             </table>
           </div>
-          <div style={{ minWidth: 0 }}>{current ? <Detail s={current} all={subs} num={num} onChange={load} onSelect={setSel} /> : <p className="muted">Select a submission.</p>}</div>
+          <div style={{ minWidth: 0 }}>{current ? <Detail s={current} all={subs} num={num} onChange={load} onSelect={setSel} campaign={c} mode={mode} /> : <p className="muted">Select a submission.</p>}</div>
         </div>
       </main>
     </StoreContext.Provider>

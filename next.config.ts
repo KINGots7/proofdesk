@@ -7,8 +7,12 @@ const nextConfig: NextConfig = {
   env: {
     AMPLIFY_BACKEND_URL: process.env.AMPLIFY_BACKEND_URL ?? "",
     AMPLIFY_BACKEND_PUBLISHABLE_KEY: process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
+    // Phase 4 (preview only): "1" when the Bedrock integration is connected to the environment being built (its
+    // variables are present at build). Without it (production) Check rules, Must include and the demo's saved AI
+    // results are not shown. Not a secret: only whether the feature is on.
+    AI_RULES_ENABLED: process.env.BEDROCK_MODEL_ID ? "1" : "",
   },
-  // sharp is only used by Node scripts/tests; keep it out of client bundles.
+  // sharp: Node scripts/tests and (Phase 4) the server-side downscale before the AI reading; keep it out of client bundles.
   serverExternalPackages: ["sharp"],
   turbopack: {
     // opencv.js has `require("fs")` / `require("path")` inside Node-only branches; stub them in the browser bundle.

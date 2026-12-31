@@ -193,3 +193,26 @@ describe("Phase 4 step 0: the rule footnote is in Technical details", () => {
     expect(ruleFootnote({ ...r, difference: undefined } as CompareResult)).toBeNull();
   });
 });
+
+describe("Phase 4 UI", async () => {
+  const { RulesResultView } = await import("../src/components/RulesCheck");
+  it("labels every result 'AI reading, check before deciding' and the demo's as 'saved AI result'", () => {
+    const r = reading();
+    const html = renderToStaticMarkup(createElement(RulesResultView, { reading: r, result: compareRules(r, "@demo_oren_94", []), saved: "saved AI result (2026-12-31)" })).replace(/&#x27;/g, "'");
+    expect(html).toContain("AI reading, check before deciding");
+    expect(html).toContain("saved AI result");
+    expect(html).toContain("Doesn't match");
+    expect(html).toContain("never changes the proof's status");
+  });
+  it("demo saved results: 6 proofs including #100 (d028_b) as Doesn't match", () => {
+    const d = JSON.parse(readFileSync("public/demo/ai-readings.json", "utf8")) as { label: string; mustInclude: string[]; results: Record<string, { reading: AiReading }> };
+    expect(d.label).toBe("saved AI result");
+    expect(Object.keys(d.results)).toHaveLength(6);
+    expect(compareRules(d.results.d028_b!.reading, "@demo_oren_94", d.mustInclude).overall).toBe("Doesn't match");
+  });
+  it("the feature is off unless the build saw the Bedrock integration", async () => {
+    const { aiRulesEnabled } = await import("../src/components/RulesCheck");
+    expect(aiRulesEnabled()).toBe(process.env.AI_RULES_ENABLED === "1");
+    expect(readFileSync("next.config.ts", "utf8")).toContain('AI_RULES_ENABLED: process.env.BEDROCK_MODEL_ID ? "1" : ""');
+  });
+});

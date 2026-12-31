@@ -14,7 +14,7 @@ const MAX = 10 * 1024 * 1024;
 export default function CloudSubmit() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const [c, setC] = useState<{ name: string; rules: string; endsAt: string } | null | undefined>(undefined);
+  const [c, setC] = useState<{ name: string; rules: string; endsAt: string; mustInclude?: string[] } | null | undefined>(undefined);
   const [f, setF] = useState({ name: "", handle: "", proofUrl: "" });
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState("");
@@ -30,7 +30,7 @@ export default function CloudSubmit() {
       <main className="narrow">
         <p className="muted" style={{ margin: 0 }}>Submit your proof</p>
         <h1 style={{ margin: "4px 0 16px" }}>{c.name}</h1>
-        {c.rules && <div className="card" style={{ marginBottom: 28, whiteSpace: "pre-wrap", lineHeight: 1.5 }}><strong>Task</strong><br />{c.rules}<div className="muted" style={{ marginTop: 8, fontSize: 13 }}>Ends {c.endsAt}</div></div>}
+        {c.rules && <div className="card" style={{ marginBottom: 28, whiteSpace: "pre-wrap", lineHeight: 1.5 }}><strong>Task</strong><br />{c.rules}{c.mustInclude?.length ? <div style={{ marginTop: 8 }} data-testid="must-include-public"><strong>Your post must include:</strong> {c.mustInclude.join(" ")}</div> : null}<div className="muted" style={{ marginTop: 8, fontSize: 13 }}>Ends {c.endsAt}</div></div>}
         <form onSubmit={async (e) => {
           e.preventDefault();
           if (!file) return setError("Please choose a screenshot");

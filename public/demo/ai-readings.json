@@ -1,0 +1,108 @@
+{
+ "label": "saved AI result",
+ "model": "amazon.nova-lite-v1:0 (eu-north-1)",
+ "mustInclude": [],
+ "results": {
+  "d028_b": {
+   "reading": {
+    "postAuthorHandle": "@demo_ben28",
+    "visibleHandles": [
+     "@demo_ben28",
+     "@sample_user_761",
+     "@sample_user_955",
+     "@sample_user_432",
+     "@sample_user_868"
+    ],
+    "hashtags": [],
+    "cannotRead": []
+   },
+   "modelId": "amazon.nova-lite-v1:0",
+   "inputTokens": 3005,
+   "outputTokens": 78,
+   "checkedAt": "2026-12-31T16:02:21.667Z"
+  },
+  "d005_a": {
+   "reading": {
+    "postAuthorHandle": "@demo_eli05",
+    "visibleHandles": [
+     "@sample_user_12",
+     "@sample_user_557",
+     "@sample_user_852"
+    ],
+    "hashtags": [],
+    "cannotRead": []
+   },
+   "modelId": "amazon.nova-lite-v1:0",
+   "inputTokens": 2941,
+   "outputTokens": 61,
+   "checkedAt": "2026-12-31T16:15:20.103Z"
+  },
+  "d011_c": {
+   "reading": {
+    "postAuthorHandle": "@demo_kemi11",
+    "visibleHandles": [
+     "@sample_user_680",
+     "@sample_user_553",
+     "@sample_user_650",
+     "@sample_user_587"
+    ],
+    "hashtags": [],
+    "cannotRead": []
+   },
+   "modelId": "amazon.nova-lite-v1:0",
+   "inputTokens": 3005,
+   "outputTokens": 72,
+   "checkedAt": "2026-12-31T16:15:28.715Z"
+  },
+  "d074": {
+   "reading": {
+    "postAuthorHandle": "@demo_vik74",
+    "visibleHandles": [
+     "@demo_vik74",
+     "@sample_user_316",
+     "@sample_user_782"
+    ],
+    "hashtags": [],
+    "cannotRead": []
+   },
+   "modelId": "amazon.nova-lite-v1:0",
+   "inputTokens": 2941,
+   "outputTokens": 60,
+   "checkedAt": "2026-12-31T16:15:37.087Z"
+  },
+  "d020": {
+   "reading": {
+    "postAuthorHandle": "@demo_tomi20",
+    "visibleHandles": [
+     "@test_sports_fc",
+     "@demo_tomi20",
+     "@sample_user_627",
+     "@sample_user_459"
+    ],
+    "hashtags": [],
+    "cannotRead": []
+   },
+   "modelId": "amazon.nova-lite-v1:0",
+   "inputTokens": 2941,
+   "outputTokens": 67,
+   "checkedAt": "2026-12-31T16:15:45.565Z"
+  },
+  "d020_a": {
+   "reading": {
+    "postAuthorHandle": "@demo_tomi20",
+    "visibleHandles": [
+     "@test_sports_fc",
+     "@demo_tomi20",
+     "@sample_user_627",
+     "@sample_user_459"
+    ],
+    "hashtags": [],
+    "cannotRead": []
+   },
+   "modelId": "amazon.nova-lite-v1:0",
+   "inputTokens": 3005,
+   "outputTokens": 67,
+   "checkedAt": "2026-12-31T16:15:53.988Z"
+  }
+ }
+}

@@ -7,13 +7,15 @@ import Nav from "@/components/Nav";
 import { CloudStore } from "@/data/cloud-store";
 import type { Campaign } from "@/data/types";
 import { accessToken, backend, cloudEnabled, currentUser } from "@/lib/backend";
+import { aiRulesEnabled } from "@/components/RulesCheck";
+import { parseMustInclude } from "@/lib/rules-check";
 
 export default function CloudCampaigns() {
   const router = useRouter();
   const store = useMemo(() => new CloudStore(), []);
   const [user, setUser] = useState<{ id: string; email?: string } | null | undefined>(undefined);
   const [list, setList] = useState<Campaign[]>([]);
-  const [f, setF] = useState({ name: "", rules: "", endsAt: "" });
+  const [f, setF] = useState({ name: "", rules: "", endsAt: "", must: "" });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => setList(await store.listCampaigns()), [store]);
@@ -62,11 +64,17 @@ export default function CloudCampaigns() {
         <form onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
-          try { const c = await store.createCampaign(f); router.push(`/cloud/c/${c.id}`); }
+          try {
+            const m = parseMustInclude(aiRulesEnabled() ? f.must : "");
+            if (!m.ok) { setMsg(`Must include: ${m.error}`); setBusy(false); return; }
+            const c = await store.createCampaign({ name: f.name, rules: f.rules, endsAt: f.endsAt, mustInclude: m.items });
+            router.push(`/cloud/c/${c.id}`);
+          }
           catch (err) { setMsg(err instanceof Error ? err.message : String(err)); setBusy(false); }
         }}>
           <label className="field">Campaign name<input required maxLength={200} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <label className="field">Task rules <span className="muted" style={{ fontWeight: 400 }}>(shown to contributors)</span><textarea rows={4} maxLength={5000} value={f.rules} onChange={(e) => setF({ ...f, rules: e.target.value })} /></label>
+          {aiRulesEnabled() && <label className="field">Must include <span className="muted" style={{ fontWeight: 400 }}>(optional: @handles and #hashtags the post must show, for Check rules)</span><input data-testid="must-include" maxLength={1300} placeholder="@yourproject #YourTag" value={f.must} onChange={(e) => setF({ ...f, must: e.target.value })} /></label>}
           <label className="field">End date<input type="date" required value={f.endsAt} onChange={(e) => setF({ ...f, endsAt: e.target.value })} /></label>
           <button className="btn primary" disabled={busy}>Create campaign</button>
         </form>

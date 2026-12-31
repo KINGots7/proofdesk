@@ -10,6 +10,8 @@ export interface Campaign {
   endsAt: string;
   createdAt: string;
   demo?: boolean;
+  /** Phase 4: optional "Must include" list ("@handle" / "#hashtag"), compared with the AI reading by plain code. */
+  mustInclude?: string[];
   /** Version of the static demo data this copy was loaded from (demo campaign only). */
   demoVersion?: number;
 }
