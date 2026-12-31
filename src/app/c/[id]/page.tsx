@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Nav from "@/components/Nav";
 import { STATUS_LABEL, useImageUrl } from "@/components/hooks";
 import { browserStore } from "@/data/idb";
-import { QUEUE_FILTERS, allowedActions, inQueueFilter, laterMatches, ownMatches, review, submissionNumbers, submitProof, type QueueFilter, type ReviewAction } from "@/data/logic";
+import { QUEUE_FILTERS, allowedActions, inQueueFilter, laterMatches, ownMatches, review, submissionNumbers, submissionVerdict, submitProof, verdictWord, type QueueFilter, type ReviewAction } from "@/data/logic";
 import type { Campaign, Submission } from "@/data/types";
 import { csvFileName, parseMappingCsv, planBatch, submissionsCsv, type BatchPlanItem } from "@/data/csv";
 import { engineChecker, ensureDemo } from "@/lib/check";
@@ -14,7 +14,10 @@ import { EvidenceList, VerdictBadge, WhatsDifferent, verdictExplainer } from "@/
 
 const FILTER_LABEL: Record<QueueFilter, string> = {
   all: "All", "likely-copy": "Likely copy", "needs-a-look": "Needs a look", pending: "Pending", approved: "Approved", rejected: "Rejected", "redo-requested": "Redo requested",
+  "same-post": "Same post, different screenshot",
 };
+/** Phase 1.6: submissions whose strongest match is "Same post, different screenshot" (not flagged, never hidden). */
+const isSamePost = (s: Submission) => submissionVerdict(s) === "same-post";
 
 function Side({ s, label, side, result, mode }: { s: Submission; label: string; side: "a" | "b"; result: Parameters<typeof ImageWithOverlay>[0]["result"]; mode: "matches" | "diff" }) {
   const src = useImageUrl(s);
@@ -55,7 +58,7 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
               Matches {ms.length} earlier submissions:{" "}
               {ms.map((x, i) => (
                 <button key={x.other.id} className="btn" style={{ padding: "2px 10px", marginRight: 6, background: i === k ? "#eef2ff" : undefined }} onClick={() => setK(i)}>
-                  #{n(x.other)} {x.other.handle} · {x.verdict === "likely-copy" ? "likely copy" : "needs a look"}
+                  #{n(x.other)} {x.other.handle} · {verdictWord(x.verdict)}
                 </button>
               ))}
             </p>
@@ -98,10 +101,10 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
       )}
       {later.length > 0 && (
         <p className="muted" style={{ fontSize: 13, marginTop: 14 }} data-testid="later-matches">
-          Later submissions that match this one (they are flagged, not this one):{" "}
+          Later submissions that match this one (a match flags only the later submission, never this one):{" "}
           {later.map((x) => (
             <button key={x.other.id} className="btn" style={{ padding: "1px 8px", marginRight: 6, fontSize: 12 }} onClick={() => onSelect(x.other.id)}>
-              #{n(x.other)} {x.other.handle} · {x.verdict === "likely-copy" ? "likely copy" : "needs a look"}
+              #{n(x.other)} {x.other.handle} · {verdictWord(x.verdict)}
             </button>
           ))}
         </p>
@@ -117,8 +120,12 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
   );
 }
 
-/** Queue status cell: the verdict badge while flagged, otherwise the decision. */
+/** Queue status cell: the verdict badge while flagged (or pending with a "same post" match), otherwise the decision. */
 function QueueStatus({ s, all, num }: { s: Submission; all: Submission[]; num: Map<string, number> }) {
+  if (s.status === "pending" && isSamePost(s)) {
+    const top = ownMatches(s, all)[0];
+    if (top) return <VerdictBadge verdict="same-post" otherNumber={num.get(top.other.id)} small />;
+  }
   if (s.status !== "flagged") return <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>;
   const top = ownMatches(s, all)[0];
   return top ? <VerdictBadge verdict={top.verdict} otherNumber={num.get(top.other.id)} small /> : <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>;
@@ -208,6 +215,7 @@ export default function Dashboard() {
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
   const [origin, setOrigin] = useState("");
+  const [sameOpen, setSameOpen] = useState(false);
   const load = useCallback(async () => {
     const store = browserStore();
     if (id === "demo") await ensureDemo(store);
@@ -221,7 +229,18 @@ export default function Dashboard() {
   const counts = useMemo(() => Object.fromEntries(QUEUE_FILTERS.map((f) => [f, subs.filter((s) => inQueueFilter(s, f)).length])), [subs]);
   const num = useMemo(() => submissionNumbers(subs), [subs]);
   const shown = subs.filter((s) => inQueueFilter(s, filter));
+  // Phase 1.6: outside their own filter, "same post" submissions sit in a collapsed group at the end of the list (count always shown)
+  const grouped = filter !== "same-post";
+  const mainRows = grouped ? shown.filter((s) => !isSamePost(s)) : shown;
+  const sameRows = grouped ? shown.filter(isSamePost) : [];
   const current = subs.find((s) => s.id === sel);
+  const row = (s: Submission) => (
+    <tr key={s.id} className={s.id === sel ? "sel" : ""} onClick={() => setSel(s.id)}>
+      <td><div style={{ fontWeight: 600 }}><span className="muted" style={{ fontWeight: 400 }}>#{num.get(s.id)}</span> {s.name || s.handle}</div><div className="muted" style={{ fontSize: 12 }}>{s.handle}</div></td>
+      <td className="muted" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{new Date(s.submittedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })}</td>
+      <td><QueueStatus s={s} all={subs} num={num} /></td>
+    </tr>
+  );
   if (c === undefined) return <><Nav /><main className="wrap muted">Loading…</main></>;
   if (!c) return <><Nav /><main className="wrap">Campaign not found in this browser.</main></>;
 
@@ -266,24 +285,34 @@ export default function Dashboard() {
         {batchOpen && <BatchPanel busy={batchBusy} onImport={onBatch} onClose={() => setBatchOpen(false)} />}
         {batch && <p className="muted">{batch}</p>}
         <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          {QUEUE_FILTERS.map((f) => (
+          {QUEUE_FILTERS.filter((f) => f !== "same-post").map((f) => (
             <button key={f} className="btn" style={{ padding: "5px 12px", fontSize: 13, background: filter === f ? "var(--accent-soft)" : undefined, borderColor: filter === f ? "var(--accent)" : undefined }} onClick={() => setFilter(f)}>
               {FILTER_LABEL[f]} ({counts[f]})
             </button>
           ))}
+          <span aria-hidden style={{ borderLeft: "1px solid var(--line)", margin: "0 4px" }} />
+          <button className="btn" data-testid="filter-same-post" title="Not flagged: the first check matched these, the difference check found clear differences. Shown so you can check."
+            style={{ padding: "5px 12px", fontSize: 13, color: "#334155", borderStyle: "dashed", background: filter === "same-post" ? "#f1f5f9" : undefined, borderColor: filter === "same-post" ? "#475569" : undefined }}
+            onClick={() => { setFilter("same-post"); setSameOpen(true); }}>
+            {FILTER_LABEL["same-post"]} ({counts["same-post"]}) · not flagged
+          </button>
         </div>
         <div className="dash-grid">
           <div className="queue">
             <table className="q">
               <thead><tr><th>Contributor</th><th>Submitted</th><th>Status</th></tr></thead>
               <tbody>
-                {shown.map((s) => (
-                  <tr key={s.id} className={s.id === sel ? "sel" : ""} onClick={() => setSel(s.id)}>
-                    <td><div style={{ fontWeight: 600 }}><span className="muted" style={{ fontWeight: 400 }}>#{num.get(s.id)}</span> {s.name || s.handle}</div><div className="muted" style={{ fontSize: 12 }}>{s.handle}</div></td>
-                    <td className="muted" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{new Date(s.submittedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })}</td>
-                    <td><QueueStatus s={s} all={subs} num={num} /></td>
+                {mainRows.map(row)}
+                {sameRows.length > 0 && (
+                  <tr className="group" data-testid="same-post-group">
+                    <td colSpan={3} style={{ background: "#f8fafc" }}>
+                      <button className="linkish" aria-expanded={sameOpen} onClick={() => setSameOpen((o) => !o)} style={{ background: "none", border: 0, padding: 0, font: "inherit", fontSize: 13, color: "#334155", cursor: "pointer", fontWeight: 600 }}>
+                        {sameOpen ? "▾" : "▸"} Same post, different screenshot ({sameRows.length}) <span className="muted" style={{ fontWeight: 400 }}>· not flagged, click to {sameOpen ? "collapse" : "show"}</span>
+                      </button>
+                    </td>
                   </tr>
-                ))}
+                )}
+                {sameOpen && sameRows.map(row)}
                 {shown.length === 0 && <tr><td colSpan={3} className="muted">No submissions yet. Share the submission link.</td></tr>}
               </tbody>
             </table>

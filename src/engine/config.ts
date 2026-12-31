@@ -90,6 +90,19 @@ export const DEFAULT_CONFIG = {
   diffBodyMaxDifferFrac: 0.01,
   diffBarScore: 0.8,
   diffBarMinTiles: 4,
+  /**
+   * Phase 1.6 (reviewer's rule, pre-registered in docs/phase16-pass-marks.md before the new same-post test set existed).
+   * Likely copy is unchanged (above). Every other pair the first stage flags is "Needs a look" when
+   *   not aligned, or fewer than diffBodyMinTiles body tiles, or
+   *   (a) body differs <= diffLookBodyStrictFrac AND (status bar unreadable OR <= diffLookBarLooseFrac of bar tiles differ), or
+   *   (b) status bar readable, <= diffLookBarStrictFrac of bar tiles differ, AND body differs <= diffLookBodyLooseFrac;
+   * otherwise "Same post, different screenshot" (verdict "same-post": not flagged, shown in its own filter).
+   * Status bar readable = at least diffBarMinTiles status-bar tiles visible in both images.
+   */
+  diffLookBodyStrictFrac: 0.005,
+  diffLookBarLooseFrac: 0.5,
+  diffLookBarStrictFrac: 0.05,
+  diffLookBodyLooseFrac: 0.2,
   /** Max number of merged differing areas kept for the UI. */
   diffMaxAreas: 60,
   /** Max number of matched regions reported for the UI. */

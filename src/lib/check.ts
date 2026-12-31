@@ -65,7 +65,7 @@ export function engineChecker(store: Store): Checker {
       if (!efp) continue;
       // first stage, then (flagged pairs only) the second-stage difference check, which sets the level
       const r = await compareTwoStage(efp, fp, { a: async () => (await imageFor(store, e))!, b: async () => img }, { a: () => greyFor(store, e), b: async () => grey });
-      // keep both verdict levels; a clock-downgraded match is "needs-a-look", never dropped
+      // keep every level; a clock-downgraded match is "needs-a-look", never dropped; "same-post" is kept and shown (not a flag)
       if (r.verdict !== "not-flagged") out.push({ otherId: e.id, result: r });
       if (e.source !== "demo") await store.putFingerprint({ submissionId: e.id, fp: efp }); // keep OCR'd clocks
     }
@@ -74,8 +74,8 @@ export function engineChecker(store: Store): Checker {
   };
 }
 
-/** Bump when public/demo/demo.json changes in a way old copies in IndexedDB should not keep (2 = Phase 1 verdicts, 3 = Phase 1.5 demo set + second stage). */
-export const DEMO_VERSION = 3;
+/** Bump when public/demo/demo.json changes in a way old copies in IndexedDB should not keep (2 = Phase 1 verdicts, 3 = Phase 1.5 demo set + second stage, 4 = Phase 1.6 "same post" level). */
+export const DEMO_VERSION = 4;
 
 /**
  * Load the static demo campaign into the store. Idempotent: keeps changes made in this browser, unless the stored copy

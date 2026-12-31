@@ -147,16 +147,26 @@ export function ImageWithOverlay({
   );
 }
 
+/**
+ * One signal: name, value and whether it matched on the first line; the rule on its own full-width line below, so it
+ * is never clipped in the narrow pair-info column (Phase 1.6 fix: the old 4th "Rule" column was cut off).
+ */
 function Signal({ name, value, hit, note }: { name: string; value: string; hit: boolean; note: string }) {
   return (
-    <tr>
-      <td style={{ padding: "6px 8px", fontWeight: 500 }}>{name}</td>
-      <td style={{ padding: "6px 8px", fontVariantNumeric: "tabular-nums" }}>{value}</td>
-      <td style={{ padding: "6px 8px" }}>
-        <span style={{ color: hit ? "#c62a2f" : "#6b7280", fontWeight: hit ? 600 : 400, whiteSpace: "nowrap" }}>{hit ? "● matched" : "○ no"}</span>
-      </td>
-      <td style={{ padding: "6px 8px", color: "#6b7280", fontSize: 12 }}>{note}</td>
-    </tr>
+    <>
+      <tr>
+        <td style={{ padding: "6px 8px 0", fontWeight: 500, verticalAlign: "top" }}>{name}</td>
+        <td style={{ padding: "6px 8px 0", fontVariantNumeric: "tabular-nums", verticalAlign: "top", overflowWrap: "anywhere" }}>{value}</td>
+        <td style={{ padding: "6px 8px 0", verticalAlign: "top" }}>
+          <span style={{ color: hit ? "#c62a2f" : "#6b7280", fontWeight: hit ? 600 : 400, whiteSpace: "nowrap" }}>{hit ? "● matched" : "○ no"}</span>
+        </td>
+      </tr>
+      <tr style={{ borderBottom: "1px solid #f3f4f6" }}>
+        <td colSpan={3} data-testid="signal-rule" style={{ padding: "2px 8px 7px", color: "#6b7280", fontSize: 12, lineHeight: 1.4, overflowWrap: "anywhere" }}>
+          <span style={{ fontWeight: 600 }}>Rule:</span> {note}
+        </td>
+      </tr>
+    </>
   );
 }
 
@@ -176,7 +186,6 @@ export function SignalsTable({ r }: { r: CompareResult }) {
           <th style={{ padding: "4px 8px" }}>Signal</th>
           <th style={{ padding: "4px 8px" }}>Value</th>
           <th style={{ padding: "4px 8px" }}>Matched</th>
-          <th style={{ padding: "4px 8px" }}>Rule</th>
         </tr>
       </thead>
       <tbody>

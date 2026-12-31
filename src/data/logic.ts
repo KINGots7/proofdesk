@@ -35,13 +35,19 @@ export interface SubmissionInput {
 export function verdictOf(r: CompareResult): Verdict {
   return r.verdict ?? (r.isDuplicate ? "needs-a-look" : "not-flagged");
 }
-const RANK: Record<Verdict, number> = { "likely-copy": 2, "needs-a-look": 1, "not-flagged": 0 };
+/** Strength order of verdicts (Phase 1.6: "same-post" sits between a flag and no match). */
+export const VERDICT_RANK: Record<Verdict, number> = { "likely-copy": 3, "needs-a-look": 2, "same-post": 1, "not-flagged": 0 };
+const RANK = VERDICT_RANK;
+
+/** The two flag levels. "same-post" (Same post, different screenshot) is NOT a flag: it is shown, but does not flag. */
+export const isFlagVerdict = (v: Verdict) => v === "likely-copy" || v === "needs-a-look";
 
 /**
  * "flagged" covers both verdict levels ("Likely copy" and "Needs a look"): neither is cleared automatically, a reviewer
  * decides. A submission is flagged only by its OWN matches against earlier submissions, never by later ones.
+ * Matches that are only "same-post" leave it pending (shown in their own filter, never hidden).
  */
-const statusFrom = (matches: MatchRef[]): SubmissionStatus => (matches.some((m) => verdictOf(m.result) !== "not-flagged") ? "flagged" : "pending");
+const statusFrom = (matches: MatchRef[]): SubmissionStatus => (matches.some((m) => isFlagVerdict(verdictOf(m.result))) ? "flagged" : "pending");
 
 export function normaliseHandle(h: string): string {
   const t = h.trim().replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, "").replace(/^@/, "");
@@ -179,30 +185,43 @@ export function submissionNumbers(all: Submission[]): Map<string, number> {
   return new Map(sorted.map((s, i) => [s.id, i + 1]));
 }
 
-/** Reviewer-facing label: "Likely copy of #3", "Needs a look: possible copy of #3", "Not flagged". */
+/**
+ * Reviewer-facing label: "Likely copy of #3", "Needs a look: possible copy of #3",
+ * "Same post, different screenshot (#3)" (Phase 1.6, not flagged), "Not flagged".
+ */
 export function verdictLabel(v: Verdict, otherNumber?: number): string {
   if (v === "likely-copy") return otherNumber ? `Likely copy of #${otherNumber}` : "Likely copy";
   if (v === "needs-a-look") return otherNumber ? `Needs a look: possible copy of #${otherNumber}` : "Needs a look";
+  if (v === "same-post") return otherNumber ? `Same post, different screenshot (#${otherNumber})` : "Same post, different screenshot";
   return "Not flagged";
 }
 
-/** Compact form for narrow places (queue status column): "Likely copy · #3", "Needs a look · #3", "Not flagged". */
+const SHORT: Record<Exclude<Verdict, "not-flagged">, string> = { "likely-copy": "Likely copy", "needs-a-look": "Needs a look", "same-post": "Same post" };
+
+/** Compact form for narrow places (queue status column): "Likely copy · #3", "Needs a look · #3", "Same post · #3", "Not flagged". */
 export function shortVerdictLabel(v: Verdict, otherNumber?: number): string {
   if (v === "not-flagged") return "Not flagged";
-  const base = v === "likely-copy" ? "Likely copy" : "Needs a look";
-  return otherNumber ? `${base} · #${otherNumber}` : base;
+  return otherNumber ? `${SHORT[v]} · #${otherNumber}` : SHORT[v];
 }
+
+/** Lower-case form for match buttons: "likely copy", "needs a look", "same post". */
+export const verdictWord = (v: Verdict) => (v === "not-flagged" ? "not flagged" : SHORT[v].toLowerCase());
 
 /** What a contributor may see: flags ("Likely copy" and "Needs a look") are internal, so "flagged" shows as pending. */
 export function contributorStatus(s: Submission): SubmissionStatus {
   return s.status === "flagged" ? "pending" : s.status;
 }
 
-/** Review-queue filters. "likely-copy" / "needs-a-look" = flagged submissions awaiting a decision, by verdict level. */
-export const QUEUE_FILTERS = ["all", "likely-copy", "needs-a-look", "pending", "approved", "rejected", "redo-requested"] as const;
+/**
+ * Review-queue filters. "likely-copy" / "needs-a-look" = flagged submissions awaiting a decision, by verdict level.
+ * "same-post" (Phase 1.6) = submissions whose strongest own match is "Same post, different screenshot", whatever their
+ * decision: not flagged, but always reachable from their own filter (and in "All").
+ */
+export const QUEUE_FILTERS = ["all", "likely-copy", "needs-a-look", "pending", "approved", "rejected", "redo-requested", "same-post"] as const;
 export type QueueFilter = (typeof QUEUE_FILTERS)[number];
 export function inQueueFilter(s: Submission, f: QueueFilter): boolean {
   if (f === "all") return true;
   if (f === "likely-copy" || f === "needs-a-look") return s.status === "flagged" && submissionVerdict(s) === f;
+  if (f === "same-post") return submissionVerdict(s) === "same-post";
   return s.status === f;
 }

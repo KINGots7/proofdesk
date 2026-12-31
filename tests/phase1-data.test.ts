@@ -80,7 +80,7 @@ describe("verdict labels and numbers", () => {
     const { store, c } = await campaign({ B: { A: clockDowngraded }, C: { A: res("likely-copy", 900) } }, ["A", "B", "C", "D"]);
     const all = await store.listSubmissions(c.id);
     const counts = Object.fromEntries(QUEUE_FILTERS.map((f) => [f, all.filter((s) => inQueueFilter(s, f)).length]));
-    expect(counts).toEqual({ all: 4, "likely-copy": 1, "needs-a-look": 1, pending: 2, approved: 0, rejected: 0, "redo-requested": 0 });
+    expect(counts).toEqual({ all: 4, "likely-copy": 1, "needs-a-look": 1, pending: 2, approved: 0, rejected: 0, "redo-requested": 0, "same-post": 0 });
   });
 });
 

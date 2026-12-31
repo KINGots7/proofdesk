@@ -146,11 +146,11 @@ function realItems(): Item[] {
   return items;
 }
 
-/** Items of a dataset: synthetic, real, samepost (Phase 1 test set), samepost2 (Phase 1.5 fresh test set). */
+/** Items of a dataset: synthetic, real, samepost (Phase 1 test set), samepost2 (Phase 1.5 fresh test set), samepost3 (Phase 1.6 new test set). */
 export function datasetItems(ds: string): Item[] {
   if (ds === "synthetic") return syntheticItems();
   if (ds === "real") return realItems();
-  if (ds === "samepost" || ds === "samepost2") return existsSync(`eval/${ds}/labels.json`) ? syntheticItems(`eval/${ds}`) : [];
+  if (ds === "samepost" || ds === "samepost2" || ds === "samepost3") return existsSync(`eval/${ds}/labels.json`) ? syntheticItems(`eval/${ds}`) : [];
   throw new Error(`unknown dataset ${ds}`);
 }
 
@@ -477,7 +477,7 @@ function clockStats(rows: Row[]) {
 function mdDataset(ds: string, items: Item[], results: LevelResult[], summaries: Record<string, ReturnType<typeof analyse>>) {
   const L: string[] = [];
   const kinds = [...new Set(results.flatMap((r) => r.rows.filter((x) => !x.expectDup).map((x) => x.sub)))];
-  L.push(`## ${ds === "synthetic" ? "Synthetic dataset (eval/synthetic, 100 fake screenshots)" : ds === "samepost" ? "Same-post set (eval/samepost, Phase 1 test set)" : ds === "samepost2" ? "Fresh same-post set (eval/samepost2, Phase 1.5 test set)" : "Real screenshots (eval/private, not committed)"}`);
+  L.push(`## ${ds === "synthetic" ? "Synthetic dataset (eval/synthetic, 100 fake screenshots)" : ds === "samepost" ? "Same-post set (eval/samepost, Phase 1 test set)" : ds === "samepost2" ? "Fresh same-post set (eval/samepost2, Phase 1.5 test set)" : ds === "samepost3" ? "New same-post set (eval/samepost3, Phase 1.6 test set)" : "Real screenshots (eval/private, not committed)"}`);
   L.push("");
   const cnt = (k: string) => items.filter((i) => i.kind === k).length;
   L.push(`Images: ${cnt("original")} originals, ${cnt("copyA")} copyA, ${cnt("copyB")} copyB. Pairs per level: ${results.map((r) => `${r.level} ${r.pairs} (${r.mode}, ${r.msPerCompare.toFixed(0)} ms/compare)`).join("; ")}.`);

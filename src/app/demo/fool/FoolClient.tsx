@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadImageFromBlob } from "@/engine/browser";
 import { fingerprint, init, type CompareResult, type Fingerprint, type ImageDataLike } from "@/engine/index";
 import { unpackFingerprints } from "@/data/fingerprint-pack";
-import { submissionNumbers, verdictLabel } from "@/data/logic";
+import { VERDICT_RANK, submissionNumbers, verdictLabel } from "@/data/logic";
 import type { Submission } from "@/data/types";
 import { EvidenceList, VerdictBadge, WhatsDifferent, verdictExplainer } from "@/components/verdict";
 import { compareTwoStage } from "@/lib/ocr";
@@ -18,7 +18,7 @@ import { ImageWithOverlay, SignalsTable } from "../../review/ReviewClient";
 
 /** Originals from the synthetic demo set: the first proof of each phone model / theme in eval/demoset/labels.json. */
 const SAMPLES = ["d002", "d006", "d003", "d004", "d001", "d017"];
-const RANK = { "likely-copy": 2, "needs-a-look": 1, "not-flagged": 0 } as const;
+const RANK = VERDICT_RANK;
 
 let demoP: Promise<{ subs: Submission[]; fps: Record<string, Fingerprint> }> | null = null;
 function demo() {
@@ -213,7 +213,7 @@ export default function FoolClient() {
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
                 <VerdictBadge verdict={out.best.r.verdict} otherNumber={v === "not-flagged" ? undefined : n(out.best.sub)} />
                 <strong style={{ fontSize: 16 }}>
-                  {v === "not-flagged" ? "Not flagged: you fooled it." : v === "likely-copy" ? "Caught." : "Caught, at the lower level: a reviewer would look at it."}
+                  {v === "not-flagged" ? "Not flagged: you fooled it." : v === "likely-copy" ? "Caught." : v === "same-post" ? "Not flagged, but shown: Same post, different screenshot." : "Caught, at the lower level: a reviewer would look at it."}
                 </strong>
               </div>
               <p className="muted" style={{ fontSize: 13, margin: "4px 0 10px", lineHeight: 1.5 }}>

@@ -65,8 +65,11 @@ export type Outcome = "same-image" | "same-screen-details" | "not-duplicate";
 /**
  * Phase 1 verdict shown to reviewers. "likely-copy" = very strong match (config: likely*), "needs-a-look" = any other
  * flag, or feature flags downgraded by the clock-mismatch rule. "not-flagged" = no flag.
+ * Phase 1.6: "same-post" = "Same post, different screenshot": the first stage matched the pair but the second stage
+ * measured clear differences (difference.ts, differenceLevel). NOT flagged (the submission stays pending), but kept and
+ * shown to reviewers in its own filter with the pair view, and as its own CSV value. Never hidden.
  */
-export type Verdict = "likely-copy" | "needs-a-look" | "not-flagged";
+export type Verdict = "likely-copy" | "needs-a-look" | "same-post" | "not-flagged";
 
 export interface Reason {
   /** A flag kind when this reason triggered a flag; otherwise an informational kind. */
@@ -177,13 +180,17 @@ export type DifferenceReason =
   | "too-few-body-tiles"
   | "body-differs"
   | "status-bar-missing" // fewer than diffBarMinTiles status-bar tiles visible in both images
-  | "status-bar-differs";
+  | "status-bar-differs"
+  | "same-post"; // Phase 1.6: aligned, enough content, clear differences -> "Same post, different screenshot"
 
 /** Phase 1.5 second-stage result (difference check). Plain JSON. */
 export interface DifferenceResult {
   v: 1;
-  /** Level for a pair the first stage flagged. Never "not-flagged": the second stage does not clear pairs. */
-  verdict: "likely-copy" | "needs-a-look";
+  /**
+   * Level for a pair the first stage flagged. Never "not-flagged": the second stage does not drop pairs. Phase 1.6:
+   * "same-post" (not flagged, still shown) when the measured differences are clear (see differenceLevel).
+   */
+  verdict: "likely-copy" | "needs-a-look" | "same-post";
   reason: DifferenceReason;
   aligned: boolean;
   /** RANSAC inliers of the alignment (0 when fewer than diffMinMatches matches). */

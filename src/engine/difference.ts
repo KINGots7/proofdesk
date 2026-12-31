@@ -15,6 +15,8 @@
  *     Body: the rest, 26 px tiles every 26 px.
  *  5. Rule: Likely copy iff >= 25 body tiles, at most 1% of them score < 0.55, AND >= 4 status-bar tiles with none
  *     < 0.80. Fewer than 4 status-bar tiles (cropped off, not visible): never Likely copy.
+ *  6. Phase 1.6: other flagged pairs with clear measured differences become "same-post" ("Same post, different
+ *     screenshot": not flagged, still shown); see differenceLevel().
  */
 import { resolveConfig, type EngineConfig } from "./config";
 import { getCV } from "./opencv";
@@ -342,7 +344,14 @@ function mergeTiles(tiles: Tile[]): Array<{ x0: number; y0: number; x1: number; 
   return [...groups.values()].sort((p, q) => q.n - p.n);
 }
 
-/** The Phase 1.5 level from the measured tile counts (the rule, separate so it can be unit-tested). */
+/** At most `frac` of `total` (exact for the decimal fractions used in config: compares in thousandths). */
+const atMost = (part: number, total: number, frac: number) => part * 1000 <= Math.round(frac * 1000) * total;
+
+/**
+ * The level from the measured tile counts (the rule, separate so it can be unit-tested).
+ * Likely copy: Phase 1.5 rule, unchanged. Phase 1.6: every other pair is "needs-a-look" when not aligned, too few body
+ * tiles, or (a) / (b) below hold; otherwise "same-post" ("Same post, different screenshot", not flagged).
+ */
 export function differenceLevel(
   m: { aligned: boolean; bodyTiles: number; bodyDiffer: number; barTiles: number; barDiffer: number },
   config?: Partial<EngineConfig>,
@@ -351,10 +360,18 @@ export function differenceLevel(
   const look = (reason: DifferenceReason) => ({ verdict: "needs-a-look" as const, reason });
   if (!m.aligned) return look("not-aligned");
   if (m.bodyTiles < cfg.diffBodyMinTiles) return look("too-few-body-tiles");
-  if (m.bodyDiffer > cfg.diffBodyMaxDifferFrac * m.bodyTiles) return look("body-differs");
-  if (m.barTiles < cfg.diffBarMinTiles) return look("status-bar-missing");
-  if (m.barDiffer > 0) return look("status-bar-differs");
-  return { verdict: "likely-copy", reason: "match" };
+  // Phase 1.5 reason chain (Likely copy unchanged); the reason is kept for Needs a look
+  let reason: DifferenceReason;
+  if (m.bodyDiffer > cfg.diffBodyMaxDifferFrac * m.bodyTiles) reason = "body-differs";
+  else if (m.barTiles < cfg.diffBarMinTiles) reason = "status-bar-missing";
+  else if (m.barDiffer > 0) reason = "status-bar-differs";
+  else return { verdict: "likely-copy", reason: "match" };
+  // Phase 1.6
+  const barReadable = m.barTiles >= cfg.diffBarMinTiles;
+  const a = atMost(m.bodyDiffer, m.bodyTiles, cfg.diffLookBodyStrictFrac) && (!barReadable || atMost(m.barDiffer, m.barTiles, cfg.diffLookBarLooseFrac));
+  const b = barReadable && atMost(m.barDiffer, m.barTiles, cfg.diffLookBarStrictFrac) && atMost(m.bodyDiffer, m.bodyTiles, cfg.diffLookBodyLooseFrac);
+  if (a || b) return look(reason);
+  return { verdict: "same-post", reason: "same-post" };
 }
 
 /** Raw per-tile scores (for parity checks against the Python prototype). */
@@ -514,7 +531,8 @@ export function differenceEvidence(d: DifferenceResult, config?: Partial<EngineC
 
 /**
  * Apply the second stage to a first-stage result: only for flagged pairs (verdict != "not-flagged"); the level becomes
- * the difference check's. `diff` undefined (grey images unavailable) -> "needs-a-look", never "likely-copy".
+ * the difference check's ("likely-copy", "needs-a-look" or, Phase 1.6, "same-post").
+ * `diff` undefined (grey images unavailable) -> "needs-a-look", never "likely-copy" or "same-post".
  */
 export function applyDifference(r: CompareResult, diff: DifferenceResult | undefined): CompareResult {
   if (r.verdict === "not-flagged") return r;

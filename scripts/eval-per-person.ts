@@ -37,7 +37,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { splitOf, type Split } from "./split";
 
-type Verdict = "likely-copy" | "needs-a-look" | "not-flagged";
+/** Phase 1.6 adds "same-post" (Same post, different screenshot): NOT a flag, so it counts as not caught / not flagged. */
+type Verdict = "likely-copy" | "needs-a-look" | "same-post" | "not-flagged";
 interface Row { a: string; b: string; kind: string; sub: string; expectDup: boolean; verdict: Verdict }
 interface Img { id: string; kind: "original" | "copyA" | "copyB"; src: string; group: string; transform: string | null }
 interface Dataset { images: Img[]; levels: Record<string, { rows: Row[] }> }
@@ -52,6 +53,8 @@ const REPORT = arg("report") ?? "eval/out/report.json";
 const SAMEPOST = arg("samepost") ?? "eval/out/report-samepost-{level}.json";
 /** Phase 1.5 fresh same-post test set (optional): per-level reports with dataset "samepost2". */
 const SAMEPOST2 = arg("samepost2");
+/** Phase 1.6 new same-post test set (optional): per-level reports with dataset "samepost3". */
+const SAMEPOST3 = arg("samepost3");
 const OUT = arg("out") ?? "eval/out/per-person.json";
 const MD = arg("md") ?? "eval/out/per-person.md";
 
@@ -145,17 +148,24 @@ export function impliedPersonRate(p: number, n: number): number {
 interface Cell {
   dataset: string; split: Split | "all"; level: string;
   originals: number; honestPairs: number; honestLikely: number; honestLook: number;
+  /** Phase 1.6: honest pairs "Same post, different screenshot" (not flagged). */
+  honestSame: number;
   ruleOfThree?: { pairRateBound: number; personRateAt: Record<number, number> };
   ruleOfThreeLook?: { pairRateBound: number; personRateAt: Record<number, number> };
   perPerson: Record<number, { independent: PersonStats; imageDraw: PersonStats }>;
-  copyPairs: { n: number; likely: number; look: number; missed: string[] };
+  copyPairs: { n: number; likely: number; look: number; same: number; missed: string[] };
+  /** Phase 1.6: copy pairs by type (file edit / re-render / clock-only edit): Likely, Needs a look, Same post, not flagged by stage 1. */
+  copyTypes: Record<string, { n: number; likely: number; look: number; same: string[]; notFlagged: string[] }>;
   siblingPairs: { n: number; likely: number; look: number };
   copiers: { n: number; likely: number; look: number; missed: string[] };
   /** same-post set only: re-rendered copies with only the status-bar clock edited (ids ending _c). */
   clockEdited?: { n: number; likely: number; look: number; missed: string[] };
 }
 
-const RANK: Record<Verdict, number> = { "likely-copy": 2, "needs-a-look": 1, "not-flagged": 0 };
+const RANK: Record<Verdict, number> = { "likely-copy": 3, "needs-a-look": 2, "same-post": 1, "not-flagged": 0 };
+/** Copy type of a copy image: "file edit" (copyA), "clock-only edit" (re-rendered, only the clock changed: ids *_c), "re-render" (other copyB). */
+export const copyType = (img: { id: string; kind: string }) => (img.kind === "copyA" ? "file edit" : img.id.endsWith("_c") ? "clock-only edit" : "re-render");
+const caught = (v: Verdict | undefined) => v === "likely-copy" || v === "needs-a-look";
 
 function analyse(dataset: string, split: Split | "all", level: string, images: Img[], rows: Row[], rand: () => number): Cell {
   const inSplit = (id: string) => split === "all" || splitOf(dataset, id) === split;
@@ -165,6 +175,7 @@ function analyse(dataset: string, split: Split | "all", level: string, images: I
   const honest = rs.filter((r) => kind.get(r.a)?.kind === "original" && kind.get(r.b)?.kind === "original");
   const honestLikely = honest.filter((r) => r.verdict === "likely-copy").length;
   const honestLook = honest.filter((r) => r.verdict === "needs-a-look").length;
+  const honestSame = honest.filter((r) => r.verdict === "same-post").length;
   const pL = honest.length ? honestLikely / honest.length : 0;
   const pN = honest.length ? honestLook / honest.length : 0;
   const pairV = new Map<string, Verdict>();
@@ -194,15 +205,26 @@ function analyse(dataset: string, split: Split | "all", level: string, images: I
     n: ids.length,
     likely: ids.filter((i) => best.get(i) === "likely-copy").length,
     look: ids.filter((i) => best.get(i) === "needs-a-look").length,
-    missed: ids.filter((i) => best.get(i) === "not-flagged"),
+    missed: ids.filter((i) => !caught(best.get(i))),
   });
+  const copyTypes: Cell["copyTypes"] = {};
+  for (const r of copyRows) {
+    const copy = kind.get(r.a)!.kind === "original" ? kind.get(r.b)! : kind.get(r.a)!;
+    const t = (copyTypes[copyType(copy)] ??= { n: 0, likely: 0, look: 0, same: [], notFlagged: [] });
+    t.n++;
+    if (r.verdict === "likely-copy") t.likely++;
+    else if (r.verdict === "needs-a-look") t.look++;
+    else if (r.verdict === "same-post") t.same.push(copy.id);
+    else t.notFlagged.push(copy.id);
+  }
   const cell: Cell = {
     dataset, split, level,
-    originals: originals.length, honestPairs: honest.length, honestLikely, honestLook,
+    originals: originals.length, honestPairs: honest.length, honestLikely, honestLook, honestSame, copyTypes,
     ruleOfThree: r3(honestLikely), ruleOfThreeLook: r3(honestLook),
     perPerson,
     copyPairs: { n: copyRows.length, likely: copyRows.filter((r) => r.verdict === "likely-copy").length, look: copyRows.filter((r) => r.verdict === "needs-a-look").length,
-      missed: copyRows.filter((r) => r.verdict === "not-flagged").map((r) => `${r.a}|${r.b}`) },
+      same: copyRows.filter((r) => r.verdict === "same-post").length,
+      missed: copyRows.filter((r) => !caught(r.verdict)).map((r) => `${r.a}|${r.b}${r.verdict === "same-post" ? " (same post)" : ""}`) },
     siblingPairs: { n: sib.length, likely: sib.filter((r) => r.verdict === "likely-copy").length, look: sib.filter((r) => r.verdict === "needs-a-look").length },
     copiers: tally(copies.map((c) => c.id)),
   };
@@ -237,7 +259,7 @@ function main() {
       for (const level of LEVELS) if (d.levels[level]) cells.push(analyse(ds, split, level, d.images, d.levels[level]!.rows, rand));
   }
   const sources: Record<string, string> = { [REPORT]: rep.generatedAt };
-  for (const [ds, pattern] of [["samepost", SAMEPOST], ["samepost2", SAMEPOST2]] as const) {
+  for (const [ds, pattern] of [["samepost", SAMEPOST], ["samepost2", SAMEPOST2], ["samepost3", SAMEPOST3]] as const) {
     if (!pattern) continue;
     for (const level of LEVELS) {
       const f = pattern.replace("{level}", level);
@@ -265,11 +287,11 @@ export function markdown(cells: Cell[]): string {
   L.push("");
   L.push("#### Honest people, primary model (independent pairs)");
   L.push("");
-  L.push("| Set | Level | honest pairs: Likely / Needs a look | N=100: Likely copy | N=100: Needs a look (no Likely) | N=500: Likely copy | N=500: Needs a look (no Likely) |");
+  L.push("| Set | Level | honest pairs: Likely / Needs a look / Same post | N=100: Likely copy | N=100: Needs a look (no Likely) | N=500: Likely copy | N=500: Needs a look (no Likely) |");
   L.push("|---|---|---|---|---|---|---|");
   for (const c of cells) {
     const p = c.perPerson;
-    L.push(`| ${name(c)} | ${c.level} | ${c.honestLikely} / ${c.honestLook} of ${c.honestPairs} | ${fmtStat(p[100]!.independent.likely, 100)} | ${fmtStat(p[100]!.independent.lookOnly, 100)} | ${fmtStat(p[500]!.independent.likely, 500)} | ${fmtStat(p[500]!.independent.lookOnly, 500)} |`);
+    L.push(`| ${name(c)} | ${c.level} | ${c.honestLikely} / ${c.honestLook} / ${c.honestSame ?? 0} of ${c.honestPairs} | ${fmtStat(p[100]!.independent.likely, 100)} | ${fmtStat(p[100]!.independent.lookOnly, 100)} | ${fmtStat(p[500]!.independent.likely, 500)} | ${fmtStat(p[500]!.independent.lookOnly, 500)} |`);
   }
   L.push("");
   L.push("#### Honest people, secondary model (image draw)");
@@ -300,6 +322,14 @@ export function markdown(cells: Cell[]): string {
     const k = c.copyPairs, s = c.siblingPairs, p = c.copiers;
     L.push(`| ${name(c)} | ${c.level} | ${frac(k.likely, k.n)} | ${frac(k.look, k.n)} | ${frac(k.likely + k.look, k.n)} | ${s.n ? frac(s.likely + s.look, s.n) : "-"} | ${frac(p.likely, p.n)} | ${frac(p.look, p.n)} | ${frac(p.missed.length, p.n)} | ${k.missed.join(", ") || "none"} |`);
   }
+  L.push("");
+  L.push("#### Copies by type (per pair vs own original): Likely copy / Needs a look / Same post (missed) / not flagged by the first stage (missed)");
+  L.push("");
+  L.push("| Set | Level | type | n | Likely copy | Needs a look | caught | missed as Same post | missed, not flagged |");
+  L.push("|---|---|---|---|---|---|---|---|---|");
+  for (const c of cells)
+    for (const [t, v] of Object.entries(c.copyTypes ?? {}).sort())
+      L.push(`| ${name(c)} | ${c.level} | ${t} | ${v.n} | ${v.likely} | ${v.look} | ${v.likely + v.look}/${v.n} | ${v.same.length}${v.same.length ? ` (${v.same.join(", ")})` : ""} | ${v.notFlagged.length}${v.notFlagged.length ? ` (${v.notFlagged.join(", ")})` : ""} |`);
   const ce = cells.filter((c) => c.clockEdited);
   if (ce.length) {
     L.push("");

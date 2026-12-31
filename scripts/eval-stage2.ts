@@ -4,6 +4,8 @@
  *   npx tsx scripts/eval-stage2.ts --report <first-stage report.json> --datasets synthetic,real --levels delivered,whatsapp
  *                                  --out eval/out/report-stage2-{level}.json
  *
+ * Phase 1.6: the level now comes from the Phase 1.6 rule (differenceLevel), so it can also be "same-post" (Same post,
+ * different screenshot: not flagged). scripts/apply-phase16.ts re-applies the rule to rows written before Phase 1.6.
  * Reads the per-pair rows written by scripts/eval.ts (first stage, unchanged since Phase 1: its rows carry the first
  * stage's verdict, OCR included). For every row the first stage flagged (verdict != "not-flagged") it runs the second
  * stage on the 585 px greyscale images of the two proofs at that compression level and replaces the verdict with the
@@ -65,7 +67,7 @@ async function main() {
         if (++k % 250 === 0) log(`${ds}/${level}: ${k}/${flagged.length} flagged pairs (${((Date.now() - t) / k).toFixed(0)} ms/pair)`);
       }
       const n = (v: string) => outRows.filter((r) => r.verdict === v).length;
-      log(`${ds}/${level}: ${flagged.length} flagged pairs checked in ${((Date.now() - t) / 1000).toFixed(0)} s; now ${n("likely-copy")} Likely copy, ${n("needs-a-look")} Needs a look`);
+      log(`${ds}/${level}: ${flagged.length} flagged pairs checked in ${((Date.now() - t) / 1000).toFixed(0)} s; now ${n("likely-copy")} Likely copy, ${n("needs-a-look")} Needs a look, ${n("same-post")} Same post`);
       (out.datasets as Record<string, unknown>)[ds] = { images: d.images, levels: { [level]: { rows: outRows } } };
     }
     const f = OUT.replace("{level}", level);

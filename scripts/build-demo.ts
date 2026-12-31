@@ -5,7 +5,8 @@
  * Copies images to public/demo/, takes submitter names / handles from the set (copiers get their own invented names),
  * invents submit times (deterministic; a copier always submits after the proof they copied) and precomputes the
  * duplicate check for every submission against all earlier ones with the shipping engine: first stage (lazy clock OCR,
- * clock rule) and, for flagged pairs only, the Phase 1.5 second stage (difference check) that sets the level. Writes:
+ * clock rule) and, for flagged pairs only, the second stage (difference check, Phase 1.6 rule) that sets the level
+ * ("same-post" matches are kept and shown but do not flag the submission). Writes:
  *   public/demo/demo.json          campaign + submissions + flagged matches (loads fast)
  *   public/demo/fingerprints.bin   compact fingerprint pack (src/data/fingerprint-pack.ts), loaded only when someone
  *                                  uploads a new proof to the demo
@@ -104,16 +105,17 @@ async function main() {
       let r: CompareResult = compare(fps[a.id]!, fps[b.id]!);
       if (r.needsClock)
         r = await compareFingerprintsWithClock(fps[a.id]!, fps[b.id]!, { a: await loadImageFile(files[a.id]!), b: await loadImageFile(files[b.id]!) }, { clockReader: reader });
-      // Phase 1.5: the second stage sets the level of flagged pairs; both levels are kept, nothing is dropped
+      // Phase 1.5/1.6: the second stage sets the level of flagged pairs; every level is kept, nothing is dropped
+      // ("same-post" = Same post, different screenshot: kept and shown, but does not flag)
       if (r.verdict !== "not-flagged") r = applyDifference(r, differenceCheck(await grey(a.id), await grey(b.id)));
       if (r.verdict !== "not-flagged") b.matches.push({ otherId: a.id, result: r });
     }
-    if (b.matches.length) b.status = "flagged";
+    if (b.matches.some((m) => m.result.verdict === "likely-copy" || m.result.verdict === "needs-a-look")) b.status = "flagged";
   }
   await reader.terminate();
   // a few reviewed examples so the queue shows every status
   const pick = (st: Submission["status"], reason?: string) => {
-    const s = subs.find((x) => x.status === "pending" && !subs.some((y) => y.matches.some((m) => m.otherId === x.id)));
+    const s = subs.find((x) => x.status === "pending" && !x.matches.length && !subs.some((y) => y.matches.some((m) => m.otherId === x.id)));
     if (s) Object.assign(s, { status: st, reason, decidedAt: new Date(start + 4 * 86400000).toISOString() });
   };
   pick("approved");
@@ -137,12 +139,14 @@ async function main() {
     writeFileSync("eval/out/demo-fingerprints.json", JSON.stringify(fps));
   }
   console.log(`fingerprint pack: ${pack.length} bytes (${join(OUT, "fingerprints.bin")})`);
-  const flaggedSubs = subs.filter((s) => s.matches.length > 0);
-  const top = (s: Submission) => (s.matches.some((m) => m.result.verdict === "likely-copy") ? "likely-copy" : "needs-a-look");
+  const withMatches = subs.filter((s) => s.matches.length > 0);
+  const top = (s: Submission) => (s.matches.some((m) => m.result.verdict === "likely-copy") ? "likely-copy" : s.matches.some((m) => m.result.verdict === "needs-a-look") ? "needs-a-look" : "same-post");
   const isCopy = (s: Submission) => !!labels.images.find((l) => l.id === s.id)?.source;
-  console.log(`demo: ${subs.length} submissions (${subs.filter(isCopy).length} copies), ${compared} pairs compared, ${flaggedSubs.length} flagged`);
-  for (const s of flaggedSubs) console.log(`  ${s.id.padEnd(8)} ${isCopy(s) ? "copy  " : "honest"} ${top(s)}  vs ${s.matches.map((m) => `${m.otherId}:${m.result.verdict}${m.result.difference ? `(${m.result.difference.reason})` : ""}`).join(", ")}`);
-  const missed = subs.filter((s) => isCopy(s) && !s.matches.length).map((s) => s.id);
+  const flaggedSubs = withMatches.filter((s) => top(s) !== "same-post");
+  const sameSubs = withMatches.filter((s) => top(s) === "same-post");
+  console.log(`demo: ${subs.length} submissions (${subs.filter(isCopy).length} copies), ${compared} pairs compared, ${flaggedSubs.length} flagged (${flaggedSubs.filter(isCopy).length} copies, ${flaggedSubs.filter((s) => !isCopy(s)).length} honest), ${sameSubs.length} "same post, different screenshot" (${sameSubs.filter(isCopy).length} copies, ${sameSubs.filter((s) => !isCopy(s)).length} honest)`);
+  for (const s of withMatches) console.log(`  ${s.id.padEnd(8)} ${isCopy(s) ? "copy  " : "honest"} ${top(s).padEnd(12)}  vs ${s.matches.map((m) => `${m.otherId}:${m.result.verdict}${m.result.difference ? `(${m.result.difference.reason} body ${m.result.difference.body.differ}/${m.result.difference.body.tiles} bar ${m.result.difference.bar.differ}/${m.result.difference.bar.tiles})` : ""}`).join(", ")}`);
+  const missed = subs.filter((s) => isCopy(s) && !flaggedSubs.includes(s)).map((s) => s.id);
   console.log(`copies not flagged: ${missed.join(", ") || "none"}`);
 }
 main().catch((e) => {
