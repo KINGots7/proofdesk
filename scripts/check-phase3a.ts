@@ -5,10 +5,11 @@
  *
  *   npx tsx scripts/check-phase3a.ts [--with-expiry]
  *
- * Items: 1 cloud-only campaign creation and homepage text; 2 limits (10 starts/hour per hashed address, 500
+ * Items: 1 cloud-only campaign creation and homepage text; 2 limits (60 starts/hour per hashed address (Phase 3B; was 10), 500
  * submissions per campaign, 20 campaigns per reviewer) enforced in Postgres with a clear 429; 3 single-use PUT
  * (If-None-Match: *); 4 image links (fresh link works; with --with-expiry an old link fails after 300 s); 5 stale
- * "uploading" rows deleted on upload start; 6 /api/health. Every test campaign is deleted at the end.
+ * "uploading" rows deleted on upload start, and upload-start records older than 1 hour deleted on
+ * every start even with no stale rows (Phase 3B); 6 /api/health. Every test campaign is deleted at the end.
  */
 import { readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
@@ -110,6 +111,18 @@ async function main() {
   check("5: 'uploading' row older than 1 hour deleted", !left.has(byName.stale!));
   check("5: 'uploading' row 10 minutes old kept", left.has(byName.recent!));
   check("5: old row that is not 'uploading' kept", left.has(byName["old-pending"]!));
+  // Phase 3B: with NO stale "uploading" rows left, a start still deletes upload_starts older than 1 hour.
+  const staleLeft = await admin.from("submissions").select("id").eq("status", "uploading").lt("submitted_at", new Date(Date.now() - 60 * 60_000).toISOString());
+  check("5b: no stale 'uploading' rows before this start", !staleLeft.error && (staleLeft.data?.length ?? -1) === 0, `${staleLeft.data?.length}`);
+  const oldStart = await admin.from("upload_starts").insert({ ip_hash: "0".repeat(64), created_at: old }).select("id").single();
+  const freshStart = await admin.from("upload_starts").insert({ ip_hash: "1".repeat(64) }).select("id").single();
+  check("5b: backdated (61 min) and fresh upload-start rows inserted (service_role)", !oldStart.error && !freshStart.error, `${code(oldStart.error)} ${code(freshStart.error)}`);
+  const s5b = await start(CA, 1000);
+  check("5b: upload start 200", s5b.status === 200, String(s5b.status));
+  const startsLeft = await admin.from("upload_starts").select("id").in("id", [oldStart.data?.id, freshStart.data?.id]);
+  const sl = new Set((startsLeft.data ?? []).map((r) => r.id));
+  check("5b: upload-start row older than 1 hour deleted with no stale uploads", !sl.has(oldStart.data?.id));
+  check("5b: recent upload-start row kept", sl.has(freshStart.data?.id));
 
   // --- item 2: 500 submissions per campaign
   const CF = await mk(A, "Phase 3A full campaign");
@@ -133,19 +146,19 @@ async function main() {
   check("2: the limit is per reviewer (A can still create)", !aOk.error);
   if (aOk.data) made.push({ who: A, id: aOk.data.id as string });
 
-  // --- item 2: 10 upload starts per hashed address per hour
+  // --- item 2: 60 upload starts per hashed address per hour (Phase 3B; was 10)
   await resetStarts();
   const st: number[] = [];
-  for (let i = 0; i < 10; i++) st.push((await start(CA, 1000)).status);
-  check("2: 10 upload starts in an hour accepted", st.every((s) => s === 200), st.join(","));
-  const eleventh = await start(CA, 1000);
-  check("2: 11th upload start: 429 with a clear message", eleventh.status === 429 && /10 an hour/.test(eleventh.error ?? ""), `${eleventh.status} ${eleventh.error}`);
+  for (let i = 0; i < 60; i++) st.push((await start(CA, 1000)).status);
+  check("2: 60 upload starts in an hour accepted", st.every((s) => s === 200), st.filter((s) => s !== 200).join(",") || "all 200");
+  const over60 = await start(CA, 1000);
+  check("2: 61st upload start: 429 with a clear message", over60.status === 429 && /at most 60 an hour/.test(over60.error ?? ""), `${over60.status} ${over60.error}`);
   // A made-up X-Forwarded-For is never the key (the server uses CloudFront-Viewer-Address). Checked from the stored
   // hashes, because this machine's outbound address rotates between connections (so "still 429" is not reliable).
   await start(CA, 1000, { "x-forwarded-for": "203.0.113.99" });
   const stored = await admin.from("upload_starts").select("ip_hash");
   const hashes = (stored.data ?? []).map((r) => r.ip_hash as string);
-  check("2: only HMAC hashes stored (64 hex, no raw address)", hashes.length >= 11 && hashes.every((x) => /^[0-9a-f]{64}$/.test(x)), `${hashes.length} rows`);
+  check("2: only HMAC hashes stored (64 hex, no raw address)", hashes.length >= 61 && hashes.every((x) => /^[0-9a-f]{64}$/.test(x)), `${hashes.length} rows`);
   const secretFile = process.env.IP_HASH_SECRET_FILE;
   if (secretFile) {
     const spoofHash = createHmac("sha256", readFileSync(secretFile, "utf8")).update("203.0.113.99").digest("hex");

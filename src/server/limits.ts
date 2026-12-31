@@ -5,7 +5,7 @@
  */
 import { createHmac } from "node:crypto";
 
-export const UPLOADS_PER_IP_PER_HOUR = 10;
+export const UPLOADS_PER_IP_PER_HOUR = 60;
 export const MAX_SUBMISSIONS_PER_CAMPAIGN = 500;
 export const MAX_CAMPAIGNS_PER_REVIEWER = 20;
 /** "uploading" rows older than this are abandoned and deleted on every upload start. */

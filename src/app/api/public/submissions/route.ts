@@ -2,8 +2,9 @@
  * Contributor (signed out): start an upload. Phase 2: validates the campaign (exists, not ended), the file type
  * (JPEG/PNG/WebP) and size (<= 10 MB), creates the submission row (status "uploading") and returns a presigned PUT
  * link valid for 120 s whose signature fixes Content-Type, Content-Length and If-None-Match: * (one upload only).
- * Phase 3A: first deletes abandoned "uploading" rows older than 1 hour (and any object they left), then records the
- * start under the client's hashed address. Postgres enforces 10 starts per address per hour and 500 submissions per
+ * Phase 3A: first deletes abandoned "uploading" rows older than 1 hour (and any object they left) and, on every start
+ * (even with no stale rows), upload-start records older than 1 hour; then records the start under the client's hashed
+ * address. Postgres enforces 60 starts per address per hour (migration 20261231120000) and 500 submissions per
  * campaign (SQLSTATE PT429); either limit returns a clear 429.
  */
 import { adminClient } from "@/server/backend";
@@ -16,11 +17,13 @@ export const dynamic = "force-dynamic";
 /** Delete "uploading" rows older than 1 hour and their objects (if a PUT happened without /complete). */
 async function cleanupStaleUploads(admin: ReturnType<typeof adminClient>): Promise<number> {
   const cutoff = new Date(Date.now() - STALE_UPLOAD_MS).toISOString();
+  // Upload-start records older than 1 hour no longer count towards the limit: delete them on every start, whether or
+  // not there are stale "uploading" rows.
+  await admin.from("upload_starts").delete().lt("created_at", cutoff);
   const { data, error } = await admin.from("submissions").select("id, campaign_id").eq("status", "uploading").lt("submitted_at", cutoff).limit(200);
   if (error || !data?.length) return 0;
   for (const r of data) await deleteObject(imageKey(r.campaign_id, r.id)).catch(() => undefined);
   const { data: gone } = await admin.from("submissions").delete().in("id", data.map((r) => r.id)).eq("status", "uploading").select("id");
-  await admin.from("upload_starts").delete().lt("created_at", cutoff);
   return gone?.length ?? 0;
 }
 

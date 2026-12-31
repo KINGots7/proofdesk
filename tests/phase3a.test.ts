@@ -35,8 +35,8 @@ describe("Phase 3A item 1: create a campaign = sign in, then cloud; no local cre
 
 describe("Phase 3A item 2: limits (enforced in Postgres) and the 429 answer", () => {
   const sql = read("migrations/20261231084912_phase3a_limits.sql");
-  it("the migration enforces 10 starts/hour per hashed address, 500 submissions, 20 campaigns with PT429", () => {
-    expect(sql).toMatch(/interval '1 hour'\) >= 10/);
+  it("the migration enforces starts/hour per hashed address, 500 submissions, 20 campaigns with PT429", () => {
+    expect(sql).toMatch(/interval '1 hour'\) >= 10/); // the original value; raised to 60 by the Phase 3B migration
     expect(sql).toMatch(/where campaign_id = new\.campaign_id\) >= 500/);
     expect(sql).toMatch(/where owner_id = new\.owner_id\) >= 20/);
     expect(sql.match(/errcode = 'PT429'/g)).toHaveLength(3);
@@ -46,7 +46,7 @@ describe("Phase 3A item 2: limits (enforced in Postgres) and the 429 answer", ()
     expect(sql).toMatch(/upload_starts enable row level security/);
     expect(sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n")).not.toMatch(/security definer/i);
     expect(sql).toMatch(/ip_hash ~ '\^\[0-9a-f\]\{64\}\$'/);
-    expect([UPLOADS_PER_IP_PER_HOUR, MAX_SUBMISSIONS_PER_CAMPAIGN, MAX_CAMPAIGNS_PER_REVIEWER]).toEqual([10, 500, 20]);
+    expect([UPLOADS_PER_IP_PER_HOUR, MAX_SUBMISSIONS_PER_CAMPAIGN, MAX_CAMPAIGNS_PER_REVIEWER]).toEqual([60, 500, 20]);
   });
   it("hashes the address with a server secret (HMAC-SHA256, hex), never the raw IP", () => {
     const secret = "s".repeat(32);
