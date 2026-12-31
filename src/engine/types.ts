@@ -135,4 +135,64 @@ export interface CompareResult {
   };
   imageA: { width: number; height: number };
   imageB: { width: number; height: number };
+  /**
+   * Phase 1.5: the first stage's own level (Phase 1 `likely*` rule), kept for the eval. Set when the second stage ran;
+   * `verdict` is then the second stage's level.
+   */
+  stage1Verdict?: Verdict;
+  /** Phase 1.5 second-stage difference check; only present for pairs the first stage flagged. */
+  difference?: DifferenceResult;
+}
+
+/** 8-bit greyscale image, row-major, length = width * height. Phase 1.5 keeps one per proof, `diffWidth` (585) px wide. */
+export interface GreyImage {
+  width: number;
+  height: number;
+  data: Uint8Array;
+}
+
+/** Box as fractions (0-1) of the image's width / height, so it can be drawn on any rendering of that image. */
+export interface FracBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A merged group of differing tiles: where it is in image A and (through the alignment) in image B. */
+export interface DiffArea {
+  part: "status-bar" | "body";
+  /** Number of differing tiles merged into this area. */
+  tiles: number;
+  /** Lowest tile score in the area (normalised cross-correlation, 1 = identical). */
+  minScore: number;
+  a: FracBox;
+  b: FracBox;
+}
+
+/** Why the second stage chose its level. */
+export type DifferenceReason =
+  | "match" // Likely copy: body and status bar match
+  | "not-aligned" // too few feature matches / inliers to align B onto A
+  | "too-few-body-tiles"
+  | "body-differs"
+  | "status-bar-missing" // fewer than diffBarMinTiles status-bar tiles visible in both images
+  | "status-bar-differs";
+
+/** Phase 1.5 second-stage result (difference check). Plain JSON. */
+export interface DifferenceResult {
+  v: 1;
+  /** Level for a pair the first stage flagged. Never "not-flagged": the second stage does not clear pairs. */
+  verdict: "likely-copy" | "needs-a-look";
+  reason: DifferenceReason;
+  aligned: boolean;
+  /** RANSAC inliers of the alignment (0 when fewer than diffMinMatches matches). */
+  inliers: number;
+  /** Compared tiles and how many differ (score below the part's threshold). */
+  body: { tiles: number; differ: number };
+  bar: { tiles: number; differ: number; minScore: number | null };
+  /** Differing areas (merged tiles), at most diffMaxAreas, largest first. */
+  areas: DiffArea[];
+  /** Image A area covered by B after alignment, as a fraction of A (1 = fully covered). */
+  overlap: number;
 }

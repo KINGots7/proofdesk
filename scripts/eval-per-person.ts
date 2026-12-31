@@ -1,6 +1,7 @@
 /**
  * Phase 1 per-person false flags and copier catch, exactly as pre-registered in docs/phase1-pass-marks.md (section 3).
  *   npx tsx scripts/eval-per-person.ts [--report eval/out/report.json] [--samepost eval/out/report-samepost-{level}.json]
+ *                                      [--samepost2 eval/out/report-stage2-samepost2-{level}.json]   (Phase 1.5)
  *                                      [--trials 10000] [--out eval/out/per-person.json] [--md eval/out/per-person.md]
  *
  * Reads the per-pair rows written by scripts/eval.ts (it does not run the engine). For every dataset (synthetic, real,
@@ -49,6 +50,8 @@ const arg = (k: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? a
 const TRIALS = Number(arg("trials") ?? 10000);
 const REPORT = arg("report") ?? "eval/out/report.json";
 const SAMEPOST = arg("samepost") ?? "eval/out/report-samepost-{level}.json";
+/** Phase 1.5 fresh same-post test set (optional): per-level reports with dataset "samepost2". */
+const SAMEPOST2 = arg("samepost2");
 const OUT = arg("out") ?? "eval/out/per-person.json";
 const MD = arg("md") ?? "eval/out/per-person.md";
 
@@ -168,7 +171,7 @@ function analyse(dataset: string, split: Split | "all", level: string, images: I
   for (const r of honest) { pairV.set(`${r.a}|${r.b}`, r.verdict); pairV.set(`${r.b}|${r.a}`, r.verdict); }
   const originals = imgs.filter((i) => i.kind === "original");
   // same-post set: one post per campaign; otherwise all originals of the split
-  const groups = dataset === "samepost" ? [...new Set(originals.map((o) => o.group))].map((g) => originals.filter((o) => o.group === g).map((o) => o.id)) : [originals.map((o) => o.id)];
+  const groups = dataset.startsWith("samepost") ? [...new Set(originals.map((o) => o.group))].map((g) => originals.filter((o) => o.group === g).map((o) => o.id)) : [originals.map((o) => o.id)];
   const perPerson: Cell["perPerson"] = {};
   for (const n of NS)
     perPerson[n] = {
@@ -203,14 +206,30 @@ function analyse(dataset: string, split: Split | "all", level: string, images: I
     siblingPairs: { n: sib.length, likely: sib.filter((r) => r.verdict === "likely-copy").length, look: sib.filter((r) => r.verdict === "needs-a-look").length },
     copiers: tally(copies.map((c) => c.id)),
   };
-  if (dataset === "samepost") cell.clockEdited = tally(copies.filter((c) => c.id.endsWith("_c")).map((c) => c.id));
+  if (dataset.startsWith("samepost")) cell.clockEdited = tally(copies.filter((c) => c.id.endsWith("_c")).map((c) => c.id));
   return cell;
+}
+
+function mergeLevels(pattern: string): { generatedAt: string; datasets: Record<string, Dataset> } {
+  const out: { generatedAt: string; datasets: Record<string, Dataset> } = { generatedAt: "", datasets: {} };
+  for (const level of LEVELS) {
+    const f = pattern.replace("{level}", level);
+    if (!existsSync(f)) { console.warn(`${f} missing`); continue; }
+    const r = JSON.parse(readFileSync(f, "utf8")) as { generatedAt: string; datasets: Record<string, Dataset> };
+    out.generatedAt ||= r.generatedAt;
+    for (const [ds, d] of Object.entries(r.datasets)) {
+      out.datasets[ds] ??= { images: d.images, levels: {} };
+      Object.assign(out.datasets[ds]!.levels, d.levels);
+    }
+  }
+  return out;
 }
 
 function main() {
   const rand = mulberry32(SEED);
   const cells: Cell[] = [];
-  const rep = JSON.parse(readFileSync(REPORT, "utf8")) as { generatedAt: string; datasets: Record<string, Dataset> };
+  // `{level}` in --report: one file per level (e.g. scripts/eval-stage2.ts output), merged here
+  const rep = REPORT.includes("{level}") ? mergeLevels(REPORT) : (JSON.parse(readFileSync(REPORT, "utf8")) as { generatedAt: string; datasets: Record<string, Dataset> });
   for (const ds of ["synthetic", "real"] as const) {
     const d = rep.datasets[ds];
     if (!d) { console.warn(`${ds}: not in ${REPORT}`); continue; }
@@ -218,13 +237,16 @@ function main() {
       for (const level of LEVELS) if (d.levels[level]) cells.push(analyse(ds, split, level, d.images, d.levels[level]!.rows, rand));
   }
   const sources: Record<string, string> = { [REPORT]: rep.generatedAt };
-  for (const level of LEVELS) {
-    const f = SAMEPOST.replace("{level}", level);
-    if (!existsSync(f)) { console.warn(`samepost ${level}: ${f} missing`); continue; }
-    const r = JSON.parse(readFileSync(f, "utf8")) as { generatedAt: string; datasets: Record<string, Dataset> };
-    const d = r.datasets.samepost!;
-    sources[f] = r.generatedAt;
-    cells.push(analyse("samepost", "all", level, d.images, d.levels[level]!.rows, rand));
+  for (const [ds, pattern] of [["samepost", SAMEPOST], ["samepost2", SAMEPOST2]] as const) {
+    if (!pattern) continue;
+    for (const level of LEVELS) {
+      const f = pattern.replace("{level}", level);
+      if (!existsSync(f)) { console.warn(`${ds} ${level}: ${f} missing`); continue; }
+      const r = JSON.parse(readFileSync(f, "utf8")) as { generatedAt: string; datasets: Record<string, Dataset> };
+      const d = r.datasets[ds]!;
+      sources[f] = r.generatedAt;
+      cells.push(analyse(ds, "all", level, d.images, d.levels[level]!.rows, rand));
+    }
   }
   writeFileSync(OUT, JSON.stringify({ generatedAt: new Date().toISOString(), seed: SEED, trials: TRIALS, sources, cells }, null, 1));
   writeFileSync(MD, markdown(cells));

@@ -52,6 +52,46 @@ export const DEFAULT_CONFIG = {
   likelyContentInliers: 500,
   likelyHashMax: 2,
   likelyHashContentInliers: 200,
+  /**
+   * Phase 1.5 second stage ("difference check", src/engine/difference.ts; port of the reviewer's
+   * scripts/difference_check_prototype.py). Runs ONLY on pairs the first stage above already flags and then sets the
+   * verdict level; it never flags or clears a pair. Both proofs are kept as a 585 px wide greyscale image; B is aligned
+   * onto A (ORB + RANSAC similarity), both are blurred, and small tiles are compared with normalised cross-correlation
+   * (best of a +-3 px search). The first-stage `likely*` boundary above is no longer used for the shown verdict (it is
+   * kept as `stage1Verdict` for the eval).
+   *   Likely copy  = aligned, >= diffBodyMinTiles body tiles, at most diffBodyMaxDifferFrac of them score < diffBodyScore,
+   *                  AND >= diffBarMinTiles status-bar tiles visible in both with none scoring < diffBarScore.
+   *   Needs a look = everything else that the first stage flagged (status bar missing or unreadable: never Likely copy).
+   * Values are the prototype's, chosen by the reviewer on a separate tuning set; pre-registered in
+   * docs/phase15-pass-marks.md before the fresh same-post test set existed. Do not tune them on test data.
+   */
+  diffWidth: 585,
+  diffOrbFeatures: 1500,
+  diffLoweRatio: 0.75,
+  /** At least this many ratio-test matches and this many RANSAC inliers, or the pair is "not aligned". */
+  diffMinMatches: 20,
+  diffMinInliers: 20,
+  diffRansacThreshold: 3,
+  diffBlurSigma: 1.2,
+  /** Search margin (px, 585-wide space) for each tile's best match. */
+  diffPad: 3,
+  /** Status bar = top 5% of image A. */
+  diffBarFrac: 0.05,
+  diffBarTile: 18,
+  diffBarStep: 9,
+  diffBodyTile: 26,
+  diffBodyStep: 26,
+  /** Tiles where both A and B have std < this are flat (background) and skipped. */
+  diffFlatStd: 9,
+  /** A tile whose A side has std <= this scores 0 (cannot be matched). */
+  diffTemplStd: 2,
+  diffBodyScore: 0.55,
+  diffBodyMinTiles: 25,
+  diffBodyMaxDifferFrac: 0.01,
+  diffBarScore: 0.8,
+  diffBarMinTiles: 4,
+  /** Max number of merged differing areas kept for the UI. */
+  diffMaxAreas: 60,
   /** Max number of matched regions reported for the UI. */
   maxRegions: 4,
   /** Status-bar clock OCR crop. */
