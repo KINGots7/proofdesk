@@ -1,5 +1,7 @@
 import type { CompareResult, DifferenceReason, Verdict } from "@/engine/types";
+import type { ReactNode } from "react";
 import { shortVerdictLabel, verdictLabel } from "@/data/logic";
+import { IDENTICAL_NO_BAR, contentDiffersText, isIdenticalNoBar, technicalEvidence } from "./wording";
 
 export const VERDICT_COLOR: Record<Verdict, string> = {
   "likely-copy": "#c62a2f",
@@ -35,8 +37,8 @@ export function VerdictBadge({ verdict, otherNumber, small }: { verdict: Verdict
 }
 
 /** Measured evidence, strongest first (falls back to flagged reasons for results stored before Phase 1). */
-export function EvidenceList({ r }: { r: CompareResult }) {
-  const items = r.evidence ?? r.reasons.filter((x) => x.flagged).map((x) => x.text);
+export function EvidenceList({ r, whatsDifferentShown = false }: { r: CompareResult; whatsDifferentShown?: boolean }) {
+  const items = technicalEvidence(r, whatsDifferentShown);
   if (!items.length) return <p className="muted" style={{ margin: 0 }}>Nothing measured in common.</p>;
   return (
     <ul data-testid="evidence" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
@@ -45,6 +47,28 @@ export function EvidenceList({ r }: { r: CompareResult }) {
       ))}
     </ul>
   );
+}
+
+/** Evidence and Signals in a "Technical details" section, closed by default. */
+export function TechnicalDetails({ r, whatsDifferentShown, signals }: { r: CompareResult; whatsDifferentShown: boolean; signals: ReactNode }) {
+  return (
+    <details data-testid="technical-details" style={{ marginTop: 14 }}>
+      <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 14 }}>Technical details</summary>
+      <h3 style={{ fontSize: 14, margin: "10px 0 6px" }}>Evidence (measured)</h3>
+      <EvidenceList r={r} whatsDifferentShown={whatsDifferentShown} />
+      <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Signals</h3>
+      <div className="xscroll">{signals}</div>
+    </details>
+  );
+}
+
+/**
+ * The intro under the badge in a pair view. Case 1 (identical content, no status bar): the reviewer's plain sentence
+ * replaces the grey explainer. Otherwise the grey explainer plus `extra`.
+ */
+export function VerdictIntro({ r, extra }: { r: CompareResult; extra?: string }) {
+  if (isIdenticalNoBar(r)) return <p data-testid="verdict-intro" data-case="identical-no-bar" style={{ fontSize: 14, lineHeight: 1.5, margin: "8px 0" }}>{IDENTICAL_NO_BAR}</p>;
+  return <p data-testid="verdict-intro" className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>{verdictExplainer(r.verdict)}{extra ? ` ${extra}` : ""}</p>;
 }
 
 /** One line under the badge that says what the verdict means (no claims beyond what was measured). */
@@ -78,9 +102,11 @@ export function WhatsDifferent({ r }: { r: CompareResult }) {
   const bar = d.areas.filter((a) => a.part === "status-bar");
   const body = d.areas.filter((a) => a.part === "body");
   const pct = d.body.tiles ? ((100 * d.body.differ) / d.body.tiles).toFixed(1) : "0";
+  const differs = contentDiffersText(d);
   return (
     <div data-testid="whats-different" style={{ fontSize: 14, lineHeight: 1.5 }}>
-      <p style={{ margin: "0 0 6px" }}>{REASON_TEXT[d.reason]}</p>
+      {!isIdenticalNoBar(r) && <p style={{ margin: "0 0 6px" }}>{REASON_TEXT[d.reason]}</p>}
+      {differs && <p data-testid="content-differs" style={{ margin: "0 0 6px", fontWeight: 600 }}>{differs}</p>}
       {d.aligned && (
         <ul style={{ margin: 0, paddingLeft: 20 }}>
           <li>

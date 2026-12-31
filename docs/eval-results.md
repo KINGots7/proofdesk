@@ -663,7 +663,11 @@ Caveat: on the same-post sets the shipped rule already flags 96-99% of honest pe
 
 P3C-1 (the reviewer's real pair) is measured on production after the deploy: see docs/skill-session-logs/11-phone-miss.md.
 
-### P3C-1: the reviewer's real pair (production, after the deploy): missed
+### P3C-1: the reviewer's real pair (production, after the deploy): not a miss (corrected)
+
+**Correction (2026-12-31, reviewer):** phone test #1 (Tempest) and #2 (Sam) were **two separate screenshots** of the same post, one of them cropped, not one screenshot and its crop. "Not flagged" is the correct result for them, so the earlier "P3C-1 missed" was **not a miss**: the 15.6% of differing body tiles measured below are real differences between two captures. The true crop in that campaign is **#3 Dora / #5 Love**; Mohammed is rechecking that pair himself ("Run check again" was not run on production for it, and no production campaign data was touched).
+
+As first recorded (kept for the record):
 
 "Run check again" on the cropped proof: still not flagged. First stage: 511 inliers, 5 of 10 strips, hash 17 (from
 the stored fingerprints). Difference check: aligned, 90 of 577 body tiles differ (15.6%; the rule needs <= 1%). The

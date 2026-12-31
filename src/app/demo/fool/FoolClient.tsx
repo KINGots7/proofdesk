@@ -11,7 +11,8 @@ import { fingerprint, init, type CompareResult, type Fingerprint, type ImageData
 import { unpackFingerprints } from "@/data/fingerprint-pack";
 import { VERDICT_RANK, submissionNumbers, verdictLabel } from "@/data/logic";
 import type { Submission } from "@/data/types";
-import { EvidenceList, VerdictBadge, WhatsDifferent, verdictExplainer } from "@/components/verdict";
+import { TechnicalDetails, VerdictBadge, WhatsDifferent, verdictExplainer } from "@/components/verdict";
+import { IDENTICAL_NO_BAR, isIdenticalNoBar } from "@/components/wording";
 import { compareTwoStage } from "@/lib/ocr";
 import { NO_EDITS, PRESETS, applyEdits, describeEdits, withPreset, type Edits } from "@/lib/edits";
 import { ImageWithOverlay, SignalsTable } from "../../review/ReviewClient";
@@ -220,7 +221,7 @@ export default function FoolClient() {
                 You edited #{n(out.source)} ({describeEdits(out.edits).join("; ")}).{" "}
                 {v === "not-flagged"
                   ? `No comparison with the ${subs.length} demo proofs was strong enough to flag. Closest: #${n(out.best.sub)} with ${out.best.r.metrics.contentInliers} matching features (hash distance ${out.best.r.metrics.hashDistance}).`
-                  : `${verdictExplainer(out.best.r.verdict)}${out.best.sub.id !== out.source.id ? ` The strongest match is #${n(out.best.sub)}; the proof you edited is #${n(out.source)}${out.flagged.some((h) => h.sub.id === out.source.id) ? " (also matched, see below)" : " (not matched)"}.` : ""}`}
+                  : `${isIdenticalNoBar(out.best.r) ? IDENTICAL_NO_BAR : verdictExplainer(out.best.r.verdict)}${out.best.sub.id !== out.source.id ? ` The strongest match is #${n(out.best.sub)}; the proof you edited is #${n(out.source)}${out.flagged.some((h) => h.sub.id === out.source.id) ? " (also matched, see below)" : " (not matched)"}.` : ""}`}
                 {" "}Checked in {(out.ms / 1000).toFixed(1)} s.
               </p>
               {out.best.r.difference && (
@@ -241,10 +242,7 @@ export default function FoolClient() {
                   <WhatsDifferent r={out.best.r} />
                 </>
               )}
-              <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Evidence (measured)</h3>
-              <EvidenceList r={out.best.r} />
-              <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Signals</h3>
-              <div className="xscroll"><SignalsTable r={out.best.r} /></div>
+              <TechnicalDetails r={out.best.r} whatsDifferentShown={v !== "not-flagged" && !!out.best.r.difference} signals={<SignalsTable r={out.best.r} />} />
               {out.flagged.length > 1 && (
                 <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>
                   Also matched: {out.flagged.slice(1).map((h) => `#${n(h.sub)} (${verdictLabel(h.r.verdict).toLowerCase()})`).join(", ")}. In a campaign the

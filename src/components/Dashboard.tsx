@@ -5,7 +5,6 @@
  *  - mode "cloud": the signed-in reviewer's campaign in the backend (CloudStore). Contributors upload through the
  *    campaign's link (/s/<id>); this browser runs the duplicate check of new proofs from the stored images.
  */
-import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Nav from "@/components/Nav";
 import { STATUS_LABEL, useImageUrl } from "@/components/hooks";
@@ -15,7 +14,8 @@ import type { Campaign, Submission } from "@/data/types";
 import { csvFileName, parseMappingCsv, planBatch, submissionsCsv, type BatchPlanItem } from "@/data/csv";
 import { engineChecker, ensureDemo } from "@/lib/check";
 import { ImageWithOverlay, SignalsTable, fmtTime } from "@/app/review/ReviewClient";
-import { EvidenceList, VerdictBadge, WhatsDifferent, verdictExplainer } from "@/components/verdict";
+import { CopyLinkRow } from "@/components/CopyLink";
+import { TechnicalDetails, VerdictBadge, VerdictIntro, WhatsDifferent } from "@/components/verdict";
 
 const FILTER_LABEL: Record<QueueFilter, string> = {
   all: "All", "likely-copy": "Likely copy", "needs-a-look": "Needs a look", pending: "Pending", approved: "Approved", rejected: "Rejected", "redo-requested": "Redo requested",
@@ -102,15 +102,10 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
                 <VerdictBadge verdict={m.verdict} otherNumber={n(m.other)} />
                 <span className="muted">vs #{n(m.other)} {m.other.handle}</span>
               </div>
-              <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
-                {verdictExplainer(m.verdict)} Submit order does not tell who took the original screenshot: check both contributors and their proof links.
-              </p>
+              <VerdictIntro r={{ ...m.ref.result, verdict: m.verdict }} extra="Submit order does not tell who took the original screenshot: check both contributors and their proof links." />
               <h3 style={{ fontSize: 14, margin: "12px 0 6px" }}>What&apos;s different</h3>
               <WhatsDifferent r={m.ref.result} />
-              <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Evidence (measured)</h3>
-              <EvidenceList r={m.ref.result} />
-              <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Signals</h3>
-              <div className="xscroll"><SignalsTable r={m.ref.result} /></div>
+              <TechnicalDetails r={m.ref.result} whatsDifferentShown signals={<SignalsTable r={m.ref.result} />} />
             </div>
           </div>
         </>
@@ -330,9 +325,9 @@ export default function Dashboard({ id, store, mode }: { id: string; store: Stor
             <h1 style={{ margin: "0 0 4px", fontSize: 26 }}>{c.name}</h1>
             <p className="muted" style={{ margin: 0 }}>{c.demo ? "Demo campaign · synthetic screenshots, fake submitters · " : ""}{mode === "cloud" ? "Cloud campaign (only you can see it) · " : ""}Ends {c.endsAt}</p>
           </div>
-          <div style={{ fontSize: 13, minWidth: 0, maxWidth: "100%" }}>
+          <div style={{ fontSize: 13, flex: "1 1 320px", minWidth: 0, maxWidth: "100%" }}>
             <div className="muted" style={{ marginBottom: 4 }}>Submission link for contributors</div>
-            <code className="link">{origin}{submitPath}</code> <Link href={submitPath} className="btn" style={{ padding: "5px 12px", marginLeft: 6 }}>Open</Link>
+            <CopyLinkRow url={`${origin}${submitPath}`} href={submitPath} />
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             {mode === "local" && <button className="btn" style={{ fontSize: 13 }} onClick={() => setBatchOpen((o) => !o)}>Batch upload</button>}

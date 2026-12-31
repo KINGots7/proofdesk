@@ -90,3 +90,9 @@ one pair.
   and one band above it (B rows 150-299), where the pixels really differ (mean |diff| 13-29 of 255; elsewhere < 0.5). Both
   files are SDR Display P3 (cICP 12/13/0/1), so not an HDR re-render; consistent with an animated image / video that
   moved between two captures. Per section 3 the rule stays and nothing is re-tuned.
+
+## Addendum (2026-12-31): P3C-1 correction
+
+**Correction (2026-12-31, reviewer):** phone test #1 (Tempest) and #2 (Sam) were **two separate screenshots** of the same post, one of them cropped, not one screenshot and its crop. "Not flagged" is the correct result for them, so the earlier "P3C-1 missed" was **not a miss**: the 15.6% of differing body tiles measured below are real differences between two captures. The true crop in that campaign is **#3 Dora / #5 Love**; Mohammed is rechecking that pair himself ("Run check again" was not run on production for it, and no production campaign data was touched).
+
+So P3C-1 as written ("the reviewer's pair is caught") was measured on the wrong pair: #1 / #2 are not a copy pair, and leaving them not flagged is right. The "Why" section above assumed a single screenshot cropped by 361 px; the measured 361 px offset is real, but the two files are separate captures. P3C-2 is unaffected. The follow-up engine change (rescueMinInliers 150 -> 40) is pre-registered separately in `docs/phase3d-pass-marks.md`; it was not motivated by this pair. Known limit added: two separate screenshots of the same post by one person can pass as different proofs.

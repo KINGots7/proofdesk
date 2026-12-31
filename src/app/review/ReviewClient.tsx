@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadImageFromBlob } from "@/engine/browser";
 import { DEFAULT_CONFIG, fingerprint, init, type CompareResult, type Fingerprint } from "@/engine/index";
-import { EvidenceList, VERDICT_COLOR, VerdictBadge, verdictExplainer } from "@/components/verdict";
+import { TechnicalDetails, VERDICT_COLOR, VerdictBadge, verdictExplainer } from "@/components/verdict";
+import { signalStates, type SignalState } from "@/components/wording";
 import { verdictLabel } from "@/data/logic";
 import { compareTwoStage } from "@/lib/ocr";
 import { DEFAULT_PAIR_ID, DEMO_PAIRS, type DemoPair, type DemoSubmission } from "./demo-data";
@@ -151,14 +152,16 @@ export function ImageWithOverlay({
  * One signal: name, value and whether it matched on the first line; the rule on its own full-width line below, so it
  * is never clipped in the narrow pair-info column (Phase 1.6 fix: the old 4th "Rule" column was cut off).
  */
-function Signal({ name, value, hit, note }: { name: string; value: string; hit: boolean; note: string }) {
+function Signal({ name, value, hit, note }: { name: string; value: string; hit: boolean | SignalState; note: string }) {
+  const st: SignalState = typeof hit === "boolean" ? (hit ? { state: "matched", text: "● matched" } : { state: "no", text: "○ no" }) : hit;
+  const color = st.state === "matched" ? "#c62a2f" : st.state === "partly" ? "#b45309" : "#6b7280";
   return (
     <>
       <tr>
         <td style={{ padding: "6px 8px 0", fontWeight: 500, verticalAlign: "top" }}>{name}</td>
         <td style={{ padding: "6px 8px 0", fontVariantNumeric: "tabular-nums", verticalAlign: "top", overflowWrap: "anywhere" }}>{value}</td>
         <td style={{ padding: "6px 8px 0", verticalAlign: "top" }}>
-          <span style={{ color: hit ? "#c62a2f" : "#6b7280", fontWeight: hit ? 600 : 400, whiteSpace: "nowrap" }}>{hit ? "● matched" : "○ no"}</span>
+          <span data-testid="signal-state" data-state={st.state} style={{ color, fontWeight: st.state === "no" ? 400 : 600, whiteSpace: st.state === "partly" ? "normal" : "nowrap" }}>{st.text}</span>
         </td>
       </tr>
       <tr style={{ borderBottom: "1px solid #f3f4f6" }}>
@@ -173,8 +176,7 @@ function Signal({ name, value, hit, note }: { name: string; value: string; hit: 
 export function SignalsTable({ r }: { r: CompareResult }) {
   const cfg = DEFAULT_CONFIG;
   const m = r.metrics;
-  const hashHit = r.flags.includes("hash") || r.flags.includes("hash+content");
-  const contentHit = r.flags.some((f) => f !== "hash");
+  const st = signalStates(r);
   const clockText =
     m.clockA === undefined || m.clockB === undefined
       ? "not read"
@@ -192,19 +194,19 @@ export function SignalsTable({ r }: { r: CompareResult }) {
         <Signal
           name="Hash distance"
           value={`${m.hashDistance} (pHash ${m.phashDistance}, dHash ${m.dhashDistance})`}
-          hit={hashHit}
+          hit={st.hash}
           note={`≤ ${cfg.hashSame} = near-identical image`}
         />
         <Signal
           name="Content inliers"
           value={`${m.contentInliers} of ${m.goodMatches} matches`}
-          hit={contentHit}
+          hit={st.content}
           note={`≥ ${cfg.contentMatch} (≥ ${cfg.hashContentInliers} if hash ≤ ${cfg.hashNear})`}
         />
         <Signal
           name="Strip spread"
           value={`${m.stripSpread} / 10 strips`}
-          hit={contentHit && m.stripSpread >= cfg.minStripSpread}
+          hit={st.spread}
           note={`≥ ${cfg.minStripSpread} needed`}
         />
         <Signal
@@ -296,11 +298,7 @@ export default function ReviewClient() {
                 not tell who took the original screenshot.
               </p>
 
-              <h2 style={{ fontSize: 15, margin: "12px 0 6px" }}>Evidence (measured)</h2>
-              <EvidenceList r={result} />
-
-              <h2 style={{ fontSize: 15, margin: "16px 0 6px" }}>Signals</h2>
-              <SignalsTable r={result} />
+              <TechnicalDetails r={result} whatsDifferentShown={false} signals={<SignalsTable r={result} />} />
 
               <h2 style={{ fontSize: 15, margin: "16px 0 6px" }}>Matched areas</h2>
               {result.matches.regions.length === 0 ? (

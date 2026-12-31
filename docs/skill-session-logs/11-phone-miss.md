@@ -1,5 +1,7 @@
 # 11: phone crop miss: diagnosis, crop rescue rule, Run check again, preview and production (2026-12-31)
 
+**Correction (2026-12-31, reviewer):** phone test #1 (Tempest) and #2 (Sam) were **two separate screenshots** of the same post, one of them cropped, not one screenshot and its crop. "Not flagged" is the correct result for them, so the earlier "P3C-1 missed" was **not a miss**: the 15.6% of differing body tiles measured below are real differences between two captures. The true crop in that campaign is **#3 Dora / #5 Love**; Mohammed is rechecking that pair himself ("Run check again" was not run on production for it, and no production campaign data was touched). The text below is kept as it was written; where it says "the same real phone screenshot", "the crop" or "P3C-1 MISSED", read it with this correction. See also log 12.
+
 **The aws-amplify skill was loaded through the Skill tool** (`Skill` with skill name `aws-amplify`) at the start of
 this session, before any other step, and that load was logged.
 
