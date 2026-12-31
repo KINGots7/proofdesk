@@ -6,6 +6,7 @@ import { MemoryStore } from "../src/data/store";
 import { cloudRedoOffer, createCampaign, review, sameHandle, sameHandleFlagMatch, sameHandleLabel, submissionNumbers, submitProof } from "../src/data/logic";
 import { campaignHasEnded, contributorView } from "../src/server/validate";
 import { RedoBox } from "../src/components/RedoBox";
+import { localSubmitTime } from "../src/components/wording";
 import type { CompareResult } from "../src/engine/types";
 
 const res = (verdict: CompareResult["verdict"]) =>
@@ -86,5 +87,13 @@ describe("Same handle as #N", () => {
     const all2 = await store.listSubmissions(c.id);
     expect(sameHandleFlagMatch(copy, all2)).toBeUndefined();
     expect(sameHandleFlagMatch(samePost, all2)).toBeUndefined();
+  });
+});
+
+describe("submitted time in the visitor's local time", () => {
+  it("formats like '31 Dec 2026, 11:12' in the given zone", () => {
+    expect(localSubmitTime("2026-12-31T10:12:30Z", "Africa/Lagos")).toBe("31 Dec 2026, 11:12");
+    expect(localSubmitTime("2026-12-31T10:12:30Z", "UTC")).toBe("31 Dec 2026, 10:12");
+    expect(localSubmitTime("2026-12-31T23:30:00Z", "Asia/Tokyo")).toBe("1 Jan 2027, 08:30");
   });
 });

@@ -80,3 +80,11 @@ export function signalStates(r: CompareResult): { hash: SignalState; content: Si
       : no;
   return { hash, content, spread };
 }
+
+/**
+ * Redo fix (layout): a submit time in the visitor's local time zone, e.g. "31 Dec 2026, 11:12". `timeZone` is only for
+ * tests; the status page leaves it out so the browser's own zone is used (rendered after loading, never on the server).
+ */
+export function localSubmitTime(iso: string, timeZone?: string): string {
+  return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, ...(timeZone ? { timeZone } : {}) });
+}
