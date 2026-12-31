@@ -92,4 +92,24 @@ with that in mind.
 
 ## Pre-registration record
 
-(Filled in after the commit.)
+- Pre-registration commit: **cacd5070b84e69f3571b2bb43c0bd4174cdefde8** (`cacd507`), 2026-12-31 00:13:25 +0100
+  (2026-12-30 23:13 UTC), "Phase 1: pre-register pass marks and tuning/held-out split (before any Phase 1 evaluation)".
+- "Likely copy" boundary chosen on the tuning set and frozen: `3d6b66b`, 2026-12-30 23:17 UTC
+  (`likelyContentInliers` 500, `likelyHashMax` 2, `likelyHashContentInliers` 200 in `src/engine/config.ts`). Flag
+  thresholds unchanged.
+- Held-out evaluation: the full eval `eval/out/report.json` (generated 2026-12-30 23:17 UTC, after 3d6b66b) and the
+  same-post set `eval/out/report-samepost-{level}.json` (23:19 UTC), evaluated once; per-person numbers from
+  `scripts/eval-per-person.ts`. Results and pass / fail: `docs/eval-results.md`, section "Phase 1". Nothing was re-tuned
+  after the held-out numbers were seen.
+
+## Addendum (2026-12-31)
+
+Details the sections above did not fix, decided while writing `scripts/eval-per-person.ts` and before running it:
+
+- Primary model: instead of drawing the k - 1 honest pair rows one by one, each person's outcome is drawn once from the
+  exact distribution of k - 1 uniform draws with replacement (categorical with the empirical "Likely copy" and "Needs a
+  look" rates). Same distribution, needed to run 10,000 campaigns at N = 500.
+- Same-post set per person: honest pairs are the within-post original pairs (the set has no cross-post rows); in the
+  secondary model each simulated campaign is one post, drawn uniformly, and people draw originals of that post.
+- Copier catch counts the comparison with an earlier copy of the same original as the sibling row (image A is the
+  earlier copy, as in the eval pair order).

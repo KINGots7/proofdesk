@@ -262,7 +262,7 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "300px 1fr", gap: 28, alignItems: "start" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "330px 1fr", gap: 28, alignItems: "start" }}>
           <div style={{ maxHeight: "calc(100vh - 220px)", overflow: "auto", border: "1px solid var(--line)", borderRadius: 10 }}>
             <table className="q">
               <thead><tr><th>Contributor</th><th>Submitted</th><th>Status</th></tr></thead>

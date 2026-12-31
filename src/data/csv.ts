@@ -2,7 +2,7 @@
  * CSV helpers for the reviewer dashboard: export of the review queue and the optional filename -> contributor
  * mapping for batch uploads. Pure functions (no DOM), unit-tested in tests/csv.test.ts.
  */
-import { ownMatches, submissionNumbers, submissionVerdict, verdictLabel, type MatchView } from "./logic";
+import { ownMatches, submissionNumbers, verdictLabel, type MatchView } from "./logic";
 import type { Submission, SubmissionStatus } from "./types";
 
 /** UTF-8 byte order mark: makes Excel open the file as UTF-8 (names with accents, emoji, …). */
@@ -66,7 +66,6 @@ export function exportRows(subs: Submission[]): string[][] {
   const num = submissionNumbers(subs);
   return sorted.map((s) => {
     const ms = ownMatches(s, subs);
-    const v = submissionVerdict(s);
     const evidence = ms.map((m) => `vs #${num.get(m.other.id)}: ${evidenceOf(m).join("; ")}`);
     const matched = ms.map((m) => [`#${num.get(m.other.id)}`, m.other.id, m.other.name, m.other.handle, `(${verdictLabel(m.verdict).toLowerCase()})`].filter(Boolean).join(" "));
     return [
@@ -76,7 +75,7 @@ export function exportRows(subs: Submission[]): string[][] {
       s.handle,
       s.proofUrl,
       isoWithOffset(s.submittedAt),
-      ms.length ? verdictLabel(v, num.get(ms[0]!.other.id)) : "Not flagged",
+      ms.length ? verdictLabel(ms[0]!.verdict, num.get(ms[0]!.other.id)) : "Not flagged",
       evidence.join(" | "),
       matched.join("; "),
       DECISION[s.status],

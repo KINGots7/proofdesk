@@ -1,5 +1,5 @@
 import type { CompareResult, Verdict } from "@/engine/types";
-import { verdictLabel } from "@/data/logic";
+import { shortVerdictLabel, verdictLabel } from "@/data/logic";
 
 export const VERDICT_COLOR: Record<Verdict, string> = {
   "likely-copy": "#c62a2f",
@@ -7,7 +7,10 @@ export const VERDICT_COLOR: Record<Verdict, string> = {
   "not-flagged": "#2b7a4b",
 };
 
-/** "Likely copy of #N" (red), "Needs a look" (amber) or "Not flagged" (green). */
+/**
+ * "Likely copy of #N" (red), "Needs a look: possible copy of #N" (amber) or "Not flagged" (green).
+ * `small` (narrow queue column) shows the compact form "Likely copy · #N" / "Needs a look · #N"; the full label is the tooltip.
+ */
 export function VerdictBadge({ verdict, otherNumber, small }: { verdict: Verdict; otherNumber?: number; small?: boolean }) {
   return (
     <span
@@ -22,8 +25,9 @@ export function VerdictBadge({ verdict, otherNumber, small }: { verdict: Verdict
         background: VERDICT_COLOR[verdict],
         whiteSpace: "nowrap",
       }}
+      title={verdictLabel(verdict, otherNumber)}
     >
-      {verdictLabel(verdict, otherNumber)}
+      {small ? shortVerdictLabel(verdict, otherNumber) : verdictLabel(verdict, otherNumber)}
     </span>
   );
 }

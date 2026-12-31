@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStore } from "../src/data/store";
 import {
-  QUEUE_FILTERS, contributorStatus, createCampaign, inQueueFilter, ownMatches, review, submissionNumbers, submissionVerdict, submitProof, verdictLabel, verdictOf, type Checker,
+  QUEUE_FILTERS, contributorStatus, laterMatches, submitRedo, createCampaign, inQueueFilter, ownMatches, review, submissionNumbers, submissionVerdict, submitProof, shortVerdictLabel, verdictLabel, verdictOf, type Checker,
 } from "../src/data/logic";
 import type { CompareResult } from "../src/engine/types";
 
@@ -66,7 +66,10 @@ describe("verdict labels and numbers", () => {
     const ms = ownMatches(subs[2]!, all);
     expect(ms.map((m) => m.verdict)).toEqual(["likely-copy", "needs-a-look"]); // strongest first
     expect(verdictLabel(ms[0]!.verdict, num.get(ms[0]!.other.id))).toBe("Likely copy of #1");
+    expect(verdictLabel(ms[1]!.verdict, num.get(ms[1]!.other.id))).toBe("Needs a look: possible copy of #2");
     expect(verdictLabel("needs-a-look")).toBe("Needs a look");
+    expect(shortVerdictLabel("likely-copy", 1)).toBe("Likely copy · #1");
+    expect(shortVerdictLabel("needs-a-look", 2)).toBe("Needs a look · #2");
     expect(verdictLabel("not-flagged")).toBe("Not flagged");
   });
   it("old stored results without a verdict count as Needs a look (never silently cleared)", () => {
@@ -78,5 +81,30 @@ describe("verdict labels and numbers", () => {
     const all = await store.listSubmissions(c.id);
     const counts = Object.fromEntries(QUEUE_FILTERS.map((f) => [f, all.filter((s) => inQueueFilter(s, f)).length]));
     expect(counts).toEqual({ all: 4, "likely-copy": 1, "needs-a-look": 1, pending: 2, approved: 0, rejected: 0, "redo-requested": 0 });
+  });
+});
+
+describe("redo and the later-only rule", () => {
+  it("a redo drops later submissions' matches against the replaced image and is checked as the latest submission", async () => {
+    // B matched A; A is rejected and redoes with a new image "A2" that matches nobody
+    const { store, c, subs } = await campaign({ B: { A: res("likely-copy", 900) } }, ["A", "B"]);
+    const [a, b] = subs;
+    expect(b!.status).toBe("flagged");
+    await review(store, a!.id, "reject", "Wrong post");
+    const a2 = await submitRedo(store, a!.id, { proofUrl: "u2", image: new Blob(["A2"]) }, tableChecker(store, {}), new Date(Date.UTC(2026, 11, 20, 12)));
+    expect(a2.status).toBe("pending");
+    const bNow = (await store.getSubmission(b!.id))!;
+    expect(bNow.matches).toEqual([]);
+    expect(bNow.status).toBe("pending"); // was flagged only by the replaced image
+    const all = await store.listSubmissions(c.id);
+    expect(laterMatches(a2, all)).toEqual([]);
+    expect(submissionNumbers(all).get(a2.id)).toBe(2); // the redo is now the latest submission
+  });
+  it("decisions already taken on the other submission are kept", async () => {
+    const { store, subs } = await campaign({ B: { A: res("likely-copy", 900) } }, ["A", "B"]);
+    await review(store, subs[1]!.id, "reject", "Same screenshot as #1");
+    await review(store, subs[0]!.id, "redo", "");
+    await submitRedo(store, subs[0]!.id, { proofUrl: "u2", image: new Blob(["A2"]) }, tableChecker(store, {}), new Date(Date.UTC(2026, 11, 20, 12)));
+    expect((await store.getSubmission(subs[1]!.id))!.status).toBe("rejected");
   });
 });

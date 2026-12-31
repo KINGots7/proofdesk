@@ -9,7 +9,8 @@
  *                                  uploads a new proof to the demo
  * Check the pack with: npx tsx scripts/verify-demo-pack.ts <fingerprints.json> (pass --json to also write one)
  * Fingerprints are reused from eval/out/cache/synthetic-delivered.json when present (pairs that cannot be
- * flagged are skipped using eval/out/report.json; the milestone-2 rules only remove flags).
+ * flagged are skipped using eval/out/report.json, which must come from the current engine: its rows carry the Phase 1
+ * verdict, and a pair with verdict "not-flagged" there cannot be flagged here).
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,12 +43,12 @@ async function main() {
   const rand = mulberry32(20261217);
   const cacheFile = "eval/out/cache/synthetic-delivered.json";
   const cache = existsSync(cacheFile) ? (JSON.parse(readFileSync(cacheFile, "utf8")) as { entries: Record<string, { fp: Fingerprint }> }).entries : {};
-  // Candidate pairs: flagged in eval run 4 at the "delivered" level (rules since then only remove flags).
+  // Candidate pairs: flagged or Needs a look in the current eval report at the "delivered" level.
   let candidates: Set<string> | null = null;
   if (existsSync("eval/out/report.json") && Object.keys(cache).length) {
     const rep = JSON.parse(readFileSync("eval/out/report.json", "utf8"));
-    candidates = new Set((rep.datasets.synthetic.levels.delivered.rows as Array<{ a: string; b: string; outcome: string; flags: string[]; vetoed?: string[] }>)
-      .filter((r) => r.outcome !== "not-duplicate" || r.vetoed?.length).flatMap((r) => [`${r.a}|${r.b}`, `${r.b}|${r.a}`]));
+    candidates = new Set((rep.datasets.synthetic.levels.delivered.rows as Array<{ a: string; b: string; outcome: string; flags: string[]; vetoed?: string[]; verdict?: string }>)
+      .filter((r) => r.outcome !== "not-duplicate" || r.vetoed?.length || (r.verdict && r.verdict !== "not-flagged")).flatMap((r) => [`${r.a}|${r.b}`, `${r.b}|${r.a}`]));
   }
 
   const start = Date.UTC(2026, 11, 14, 8, 0);
@@ -89,7 +90,8 @@ async function main() {
       let r: CompareResult = compare(fps[a.id]!, fps[b.id]!);
       if (r.needsClock)
         r = await compareFingerprintsWithClock(fps[a.id]!, fps[b.id]!, { a: await loadImageFile(files[a.id]!), b: await loadImageFile(files[b.id]!) }, { clockReader: reader });
-      if (r.isDuplicate) b.matches.push({ otherId: a.id, result: r });
+      // both Phase 1 verdict levels are kept (a clock-downgraded match is "needs-a-look", never dropped)
+      if (r.verdict !== "not-flagged") b.matches.push({ otherId: a.id, result: r });
     }
     if (b.matches.length) b.status = "flagged";
   }

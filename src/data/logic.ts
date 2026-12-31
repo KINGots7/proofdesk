@@ -100,7 +100,10 @@ export function canRedo(s: Submission): boolean {
   return (s.status === "rejected" || s.status === "redo-requested") && s.redoCount < MAX_REDOS;
 }
 
-/** The contributor's one redo: replaces the proof and re-runs the duplicate check against everyone else. */
+/**
+ * The contributor's one redo: replaces the proof and re-runs the duplicate check against everyone else. The redo gets
+ * the current time as its submit time, so it is the latest submission and only it can be flagged by these matches.
+ */
 export async function submitRedo(store: Store, id: string, input: { proofUrl: string; image?: Blob }, check: Checker, now = new Date()): Promise<Submission> {
   const s = await store.getSubmission(id);
   if (!s) throw new Error("Submission not found");
@@ -114,6 +117,14 @@ export async function submitRedo(store: Store, id: string, input: { proofUrl: st
   s.reason = undefined;
   s.decidedAt = undefined;
   await store.putImage(s.id, input.image);
+  // Matches that later submissions made against the replaced image no longer apply (the image is gone): drop them,
+  // and a submission flagged only by such a match goes back to pending. Decisions already taken are kept.
+  for (const o of others) {
+    if (!o.matches.some((m) => m.otherId === s.id)) continue;
+    o.matches = o.matches.filter((m) => m.otherId !== s.id);
+    if (o.status === "flagged") o.status = statusFrom(o.matches);
+    await store.putSubmission(o);
+  }
   s.matches = await check(s, others, input.image);
   s.status = statusFrom(s.matches);
   await store.putSubmission(s);
@@ -155,7 +166,7 @@ export function laterMatches(s: Submission, all: Submission[]): MatchView[] {
   return out.sort(byStrength);
 }
 
-/** Strongest verdict among the submission's own matches. */
+/** Strongest verdict among the submission's own matches (against earlier submissions). */
 export function submissionVerdict(s: Submission): Verdict {
   let v: Verdict = "not-flagged";
   for (const m of s.matches) if (RANK[verdictOf(m.result)] > RANK[v]) v = verdictOf(m.result);
@@ -168,11 +179,18 @@ export function submissionNumbers(all: Submission[]): Map<string, number> {
   return new Map(sorted.map((s, i) => [s.id, i + 1]));
 }
 
-/** Reviewer-facing label: "Likely copy of #3", "Needs a look", "Not flagged". */
+/** Reviewer-facing label: "Likely copy of #3", "Needs a look: possible copy of #3", "Not flagged". */
 export function verdictLabel(v: Verdict, otherNumber?: number): string {
   if (v === "likely-copy") return otherNumber ? `Likely copy of #${otherNumber}` : "Likely copy";
-  if (v === "needs-a-look") return "Needs a look";
+  if (v === "needs-a-look") return otherNumber ? `Needs a look: possible copy of #${otherNumber}` : "Needs a look";
   return "Not flagged";
+}
+
+/** Compact form for narrow places (queue status column): "Likely copy · #3", "Needs a look · #3", "Not flagged". */
+export function shortVerdictLabel(v: Verdict, otherNumber?: number): string {
+  if (v === "not-flagged") return "Not flagged";
+  const base = v === "likely-copy" ? "Likely copy" : "Needs a look";
+  return otherNumber ? `${base} · #${otherNumber}` : base;
 }
 
 /** What a contributor may see: flags ("Likely copy" and "Needs a look") are internal, so "flagged" shows as pending. */

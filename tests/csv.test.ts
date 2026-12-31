@@ -65,21 +65,21 @@ describe("review queue export", () => {
     expect(ra).toEqual(["1", "a1", "Ada, Lovelace", "@ada", "https://x.com/ada/status/1", "2026-12-14T08:00:00+00:00", "Not flagged", "", "", "approved", ""]);
     expect(rb).toEqual(["2", "b2", 'Ben "B"', "@ben", "https://x.com/ben/status/2", "2026-12-14T09:30:15+00:00", "Likely copy of #1",
       "vs #1: near-identical image hash (distance 0 of 64); 900 matching features", "#1 a1 Ada, Lovelace @ada (likely copy)", "rejected", "Copied proof,\nsee match"]);
-    expect(rc!.slice(6, 9)).toEqual(["Needs a look", "vs #1: 230 matching features; different status-bar clocks 2:14 vs 9:10 (feature match kept for review)", "#1 a1 Ada, Lovelace @ada (needs a look)"]);
+    expect(rc!.slice(6, 9)).toEqual(["Needs a look: possible copy of #1", "vs #1: 230 matching features; different status-bar clocks 2:14 vs 9:10 (feature match kept for review)", "#1 a1 Ada, Lovelace @ada (needs a look)"]);
     expect(rc![9]).toBe("pending");
     expect(rd!.slice(6)).toEqual(["Not flagged", "", "", "redo requested", ""]);
   });
   it("results stored before Phase 1 (no verdict / evidence) still export as Needs a look with their flagged reasons", () => {
     const old = sub({ id: "e5", submittedAt: "2026-12-14T12:00:00.000Z", status: "flagged", matches: [{ otherId: "a1", result: legacy("Near-identical image") }] });
     const r = exportRows([a, old]).find((x) => x[1] === "e5")!;
-    expect(r.slice(6, 8)).toEqual(["Needs a look", "vs #1: Near-identical image"]);
+    expect(r.slice(6, 8)).toEqual(["Needs a look: possible copy of #1", "vs #1: Near-identical image"]);
   });
   it("a submission with only a later match is not flagged, in either verdict level", () => {
     const x = sub({ id: "x1", submittedAt: "2026-12-14T08:00:00.000Z" });
     const y = sub({ id: "y2", submittedAt: "2026-12-14T09:00:00.000Z", status: "flagged", matches: [{ otherId: "x1", result: look }] });
     const [rx, ry] = exportRows([y, x]);
     expect(rx!.slice(6, 9)).toEqual(["Not flagged", "", ""]);
-    expect(ry![6]).toBe("Needs a look");
+    expect(ry![6]).toBe("Needs a look: possible copy of #1");
   });
   it("writes ISO 8601 times with an offset", () => {
     expect(isoWithOffset("2026-12-14T08:00:00.000Z")).toBe("2026-12-14T08:00:00+00:00");
