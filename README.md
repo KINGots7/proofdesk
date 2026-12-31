@@ -56,6 +56,15 @@ npm run dev                                # Next.js dev server
 
 `--ocr` enables the status-bar clock tie-breaker and clock-mismatch veto (tesseract.js). It is only used for pairs where the clocks could change the outcome and downloads the English `tessdata_fast` model on first use.
 
+## Redo fix (production)
+
+On a cloud campaign, a "Redo requested" status page shows the reviewer's reason and a "Submit a new proof" button
+(the new proof is a new submission) while the campaign is open, or says the campaign has ended. A proof flagged
+against an earlier proof from the same X handle shows the reviewer "Same handle as #N". The status page uses the demo's
+status card and coloured label, with the submit time in the visitor's local time. No engine or database change.
+Screenshots: [open](docs/screenshots/redo-fix-390-open-campaign.png), [ended](docs/screenshots/redo-fix-390-ended-campaign.png),
+[reviewer](docs/screenshots/redo-fix-390-reviewer-same-handle.png); log: [13-redo-fix.md](docs/skill-session-logs/13-redo-fix.md).
+
 ## Phase 3B (production; details: [docs/phase3b.md](docs/phase3b.md))
 
 Live at https://proofdesk.amplify.app (eu-north-1, permissions `scoped`, its own database, sign-in users and private
