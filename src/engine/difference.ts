@@ -541,3 +541,42 @@ export function applyDifference(r: CompareResult, diff: DifferenceResult | undef
   if (!diff) return { ...r, stage1Verdict, verdict: "needs-a-look", difference: undefined, evidence: ["difference check not run (image not available): kept for review", ...r.evidence] };
   return { ...r, stage1Verdict, verdict: diff.verdict, difference: diff, evidence: [...differenceEvidence(diff), ...r.evidence] };
 }
+
+/**
+ * Phase 3C rule from the measured counts: a first-stage "not-flagged" pair with contentInliers >= rescueMinInliers is
+ * "needs-a-look" when aligned, >= diffBodyMinTiles body tiles and <= diffBodyMaxDifferFrac of them differ (status bar
+ * ignored: crops often remove it). Never "likely-copy".
+ */
+export function rescueApplies(
+  contentInliers: number,
+  m: { aligned: boolean; bodyTiles: number; bodyDiffer: number } | undefined,
+  config?: Partial<EngineConfig>,
+): boolean {
+  const cfg = resolveConfig(config);
+  if (contentInliers < cfg.rescueMinInliers || !m) return false;
+  return m.aligned && m.bodyTiles >= cfg.diffBodyMinTiles && m.bodyDiffer <= cfg.diffBodyMaxDifferFrac * m.bodyTiles;
+}
+
+/** Whether a first-stage result is a Phase 3C candidate (not flagged, enough content inliers to run the difference check). */
+export function isRescueCandidate(r: CompareResult, config?: Partial<EngineConfig>): boolean {
+  return r.verdict === "not-flagged" && r.metrics.contentInliers >= resolveConfig(config).rescueMinInliers;
+}
+
+/** Apply the Phase 3C rule to a not-flagged first-stage result. Unchanged unless the rule holds. */
+export function applyRescue(r: CompareResult, diff: DifferenceResult | undefined, config?: Partial<EngineConfig>): CompareResult {
+  if (r.verdict !== "not-flagged" || !diff) return r;
+  if (!rescueApplies(r.metrics.contentInliers, { aligned: diff.aligned, bodyTiles: diff.body.tiles, bodyDiffer: diff.body.differ }, config)) return r;
+  const pct = diff.body.tiles ? ((100 * diff.body.differ) / diff.body.tiles).toFixed(1) : "0";
+  return {
+    ...r,
+    stage1Verdict: "not-flagged",
+    verdict: "needs-a-look",
+    rescued: true,
+    difference: { ...diff, verdict: "needs-a-look" },
+    evidence: [
+      `difference check: ${diff.body.differ} of ${diff.body.tiles} content areas differ (${pct}%) after lining the images up`,
+      `${r.metrics.contentInliers} matching features but only in ${r.metrics.stripSpread} of ${resolveConfig(config).strips} strips (cropped or partly blank screenshot?): kept for review, never Likely copy`,
+      ...r.evidence,
+    ],
+  };
+}

@@ -56,13 +56,17 @@ export async function compareTwoStage(
   greys: { a?: () => Promise<GreyImage | undefined>; b?: () => Promise<GreyImage | undefined> } = {},
 ): Promise<CompareResult> {
   const first = await compareWithClock(fpA, fpB, images);
-  if (first.verdict === "not-flagged") return first;
+  const { applyDifference, applyRescue, differenceCheck, isRescueCandidate } = await import("@/engine/difference");
+  // Phase 3C: a not-flagged pair with many matching features (e.g. a crop around a large blurry image) also gets the
+  // difference check; it can only become "needs-a-look".
+  if (first.verdict === "not-flagged" && !isRescueCandidate(first)) return first;
   const get = async (g?: () => Promise<GreyImage | undefined>, im?: () => Promise<ImageDataLike>) => {
     const stored = g ? await g().catch(() => undefined) : undefined;
     if (stored) return stored;
     return im ? greyOfImage(await im()) : undefined;
   };
   const [ga, gb] = await Promise.all([get(greys.a, images.a), get(greys.b, images.b)]);
-  const { applyDifference, differenceCheck } = await import("@/engine/difference");
-  return applyDifference(first, ga && gb ? differenceCheck(ga, gb) : undefined);
+  const diff = ga && gb ? differenceCheck(ga, gb) : undefined;
+  if (first.verdict === "not-flagged") return applyRescue(first, diff);
+  return applyDifference(first, diff);
 }

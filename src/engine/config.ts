@@ -110,6 +110,14 @@ export const DEFAULT_CONFIG = {
   diffLookBarLooseFrac: 0.5,
   diffLookBarStrictFrac: 0.05,
   diffLookBodyLooseFrac: 0.2,
+  /**
+   * Phase 3C (reviewer's rule, pre-registered in docs/phase3c-pass-marks.md before it was tested): a pair the first
+   * stage does NOT flag but with at least this many content inliers also gets the difference check (screenshot crops
+   * whose matches sit in too few strips, e.g. around a large blurry image). It becomes "needs-a-look" (never
+   * "likely-copy") only when aligned, >= diffBodyMinTiles body tiles and <= diffBodyMaxDifferFrac of them differ;
+   * otherwise it stays "not-flagged". The only new threshold; no other value was changed.
+   */
+  rescueMinInliers: 150,
   /** Max number of merged differing areas kept for the UI. */
   diffMaxAreas: 60,
   /** Max number of matched regions reported for the UI. */

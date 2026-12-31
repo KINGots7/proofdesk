@@ -126,7 +126,21 @@ NEW_POSTS_16 = [
     dict(name="Sandbox Quest", handle="sandbox_quest", media=False,
          text="[DEMO POST] Sandbox Quest season 2 map is live. Find the three hidden test chests and post a screenshot."),
 ]
-ALL_POSTS = POSTS + NEW_POSTS + NEW_POSTS_16
+# Phase 3C crop test set (pre-registered in docs/phase3c-pass-marks.md before it was generated): 5 more NEW fake posts
+# (indices 20-24), all with a LARGE BLURRY image (the case that hid the real phone crop: matches only above and below it).
+NEW_POSTS_3C = [
+    dict(name="Blurcam Labs", handle="blurcam_labs", media=True,
+         text="[DEMO POST] Blurcam Labs sneak peek: our pretend camera module, photographed badly on purpose. Thoughts?"),
+    dict(name="Fogchain", handle="fogchain_demo", media=True,
+         text="[DEMO POST] Fogchain mainnet (fake) launches when the fog lifts. Here is the very official teaser photo."),
+    dict(name="Soft Focus DAO", handle="softfocus_dao", media=True,
+         text="[DEMO POST] Soft Focus DAO meetup recap: 12 sample members, 1 out-of-focus group photo, 0 real tokens."),
+    dict(name="Mistnet", handle="mistnet_xyz", media=True,
+         text="[DEMO POST] Mistnet testnet faucet is back. Screenshot this post with the banner to join the fake raffle."),
+    dict(name="Haze Wallet", handle="haze_wallet", media=True,
+         text="[DEMO POST] Haze Wallet v0.0.1 (pretend) adds dark mode and a blurry mascot. Retweet to vote for the name."),
+]
+ALL_POSTS = POSTS + NEW_POSTS + NEW_POSTS_16 + NEW_POSTS_3C
 POST_REPLIES = [post_replies(i) for i in range(len(ALL_POSTS))]
 
 FILLERS = [
@@ -213,7 +227,14 @@ def render_html(s):
         vals["NOTI"] = "".join(f'<span style="background:{c}"></span>' for c in s["noti"])
         vals["CARRIER"] = f'<span class="carrier">{s["carrier"]}</span>'
         vals["BATT"] = f'<span class="batt"><span>{s["battery"]}%</span></span>'
-    if p["media"]:
+    if p["media"] and s.get("media_blur"):
+        # Phase 3C: a large, blurry photo-like image (few ORB features inside it)
+        c1, c2 = s["media_colors"]
+        blobs = "".join(f'<div style="position:absolute;left:{x}%;top:{y}%;width:{w}%;height:{w}%;border-radius:50%;background:{c}"></div>'
+                        for x, y, w, c in s["media_blur"])
+        vals["MEDIA"] = (f'<div class="media" style="background:linear-gradient(160deg,{c1},{c2})">'
+                         f'<div style="position:absolute;inset:-40px;filter:blur(28px)">{blobs}</div></div>')
+    elif p["media"]:
         c1, c2 = s["media_colors"]
         vals["MEDIA"] = (f'<div class="media" style="background:linear-gradient(135deg,{c1},{c2})">'
                          f'<div style="position:absolute;left:18px;bottom:16px;color:#fff;font-weight:700;font-size:20px">DEMO IMAGE · {p["name"]}</div></div>')
@@ -690,7 +711,88 @@ def main_demo():
     print(f"demo set: {len(labels)} images {meta['counts']}  total {total / 1e6:.1f} MB")
 
 
+# ---------------- Phase 3C crop test set ----------------
+# Pre-registered in docs/phase3c-pass-marks.md before it was generated. 5 new posts with a large blurry image, 30 honest
+# people per post (similar phones, same 20-minute window, as the same-post sets), and per post 6 crops of an original
+# (10-30% of the height removed: 2 from the top, 2 from the bottom, 2 from both; width kept, like a phone's crop tool;
+# JPEG re-save) plus 2 re-rendered copies (badge, scroll).
+SP4_SEED = 20261234
+SP4_DIR = REPO / "eval" / "samepost4"
+SP4_POSTS = [20, 21, 22, 23, 24]
+SP4_DEVICE = ["ios", "android", "ios", "android-l", "ios"]
+SP4_PEOPLE = 30
+SP4_CROPS = ["top", "top", "bottom", "bottom", "both", "both"]
+SP4_COPYB = ["badge", "scroll"]
+
+
+def t_crop_tb(im, r, where):
+    w, h = im.size
+    frac = r.uniform(0.10, 0.30)
+    cut = int(h * frac)
+    top = cut if where == "top" else 0 if where == "bottom" else int(cut * r.uniform(0.3, 0.7))
+    bottom = cut - top
+    return im.crop((0, top, w, h - bottom)), f"crop-{where}{round(frac * 100)}"
+
+
+def main_samepost4():
+    rng = random.Random(SP4_SEED)
+    img_dir = SP4_DIR / "images"
+    if img_dir.exists():
+        shutil.rmtree(img_dir)
+    img_dir.mkdir(parents=True)
+    labels = []
+
+    def label(id_, kind, s, source, transform, im):
+        labels.append(dict(id=id_, file=f"images/{id_}.jpg", kind=kind, post=f"s{s['post_idx']:02d}", viewer=s["viewer_id"],
+                           source=source, transform=transform, device=s["device"], theme="dark" if s["dark"] else "light",
+                           clock=s["clock"], battery=s["battery"], scroll=s["scroll"], dsf=s["dsf"], size=list(im.size)))
+
+    with sync_playwright() as pw:
+        R = Renderer(pw)
+        for pi, device in zip(SP4_POSTS, SP4_DEVICE):
+            pr = random.Random(SP4_SEED + pi)  # post-level image: same for everyone screenshotting this post
+            media_h = pr.choice([420, 460, 500])
+            blur = [(pr.randint(-10, 80), pr.randint(-10, 70), pr.randint(25, 60), pr.choice(["#f59e0b", "#e5e7eb", "#22d3ee", "#a3e635", "#f472b6", "#111827"]))
+                    for _ in range(6)]
+            base_min = 60 + rng.randint(0, 11) * 60 + rng.randint(0, 39)
+            states, originals = {}, {}
+            for k in range(SP4_PEOPLE):
+                s = make_sp_state(rng, pi, k, device, base_min)
+                s.update(media_h=media_h, media_blur=blur)
+                oid = f"s{pi:02d}{s['viewer_id']}"
+                im = R.shot(s)
+                save_jpeg(im, img_dir / f"{oid}.jpg")
+                originals[oid] = Image.open(img_dir / f"{oid}.jpg").convert("RGB")
+                states[oid] = s
+                label(oid, "original", s, None, None, im)
+            picks = rng.sample(list(originals), len(SP4_CROPS) + len(SP4_COPYB))
+            for where, oid in zip(SP4_CROPS, picks):
+                im, d = t_crop_tb(originals[oid], rng, where)
+                save_jpeg(im, img_dir / f"{oid}_a.jpg")
+                label(f"{oid}_a", "copyA", states[oid], oid, d, im)
+            for kind, oid in zip(SP4_COPYB, picks[len(SP4_CROPS):]):
+                v, desc = copyb_state(states[oid], kind, rng)
+                im = R.shot(v)
+                save_jpeg(im, img_dir / f"{oid}_b.jpg")
+                label(f"{oid}_b", "copyB", v, oid, f"re-render: {desc}", im)
+        R.close()
+    meta = dict(
+        description="ProofDesk Phase 3C crop test set: fake people screenshotting fake posts with a large blurry image, "
+                    "plus crops of 10-30% from the top / bottom. Generated by eval/generator/generate.py --samepost4. Test set only.",
+        seed=SP4_SEED, jpegQuality=JPEG_Q,
+        counts={k: sum(1 for l in labels if l["kind"] == k) for k in ("original", "copyA", "copyB")},
+        images=labels,
+    )
+    (SP4_DIR / "labels.json").write_text(json.dumps(meta, indent=1) + "\n")
+    manifest = "".join(f"{hashlib.sha256((img_dir / f'{l['id']}.jpg').read_bytes()).hexdigest()}  images/{l['id']}.jpg\n" for l in labels)
+    (SP4_DIR / "SHA256SUMS").write_text(manifest)
+    print(f"samepost4 set: {len(labels)} images {meta['counts']}")
+
+
 if __name__ == "__main__":
+    if "--samepost4" in sys.argv:
+        main_samepost4()
+        sys.exit(0)
     if "--demo" in sys.argv:
         main_demo()
         sys.exit(0)

@@ -143,8 +143,10 @@ export interface CompareResult {
    * `verdict` is then the second stage's level.
    */
   stage1Verdict?: Verdict;
-  /** Phase 1.5 second-stage difference check; only present for pairs the first stage flagged. */
+  /** Phase 1.5 second-stage difference check; present for pairs the first stage flagged (and Phase 3C rescued pairs). */
   difference?: DifferenceResult;
+  /** Phase 3C: the first stage did not flag the pair; the difference check alone made it "needs-a-look". */
+  rescued?: boolean;
 }
 
 /** 8-bit greyscale image, row-major, length = width * height. Phase 1.5 keeps one per proof, `diffWidth` (585) px wide. */

@@ -150,7 +150,7 @@ function realItems(): Item[] {
 export function datasetItems(ds: string): Item[] {
   if (ds === "synthetic") return syntheticItems();
   if (ds === "real") return realItems();
-  if (ds === "samepost" || ds === "samepost2" || ds === "samepost3") return existsSync(`eval/${ds}/labels.json`) ? syntheticItems(`eval/${ds}`) : [];
+  if (ds === "samepost" || ds === "samepost2" || ds === "samepost3" || ds === "samepost4") return existsSync(`eval/${ds}/labels.json`) ? syntheticItems(`eval/${ds}`) : [];
   throw new Error(`unknown dataset ${ds}`);
 }
 
