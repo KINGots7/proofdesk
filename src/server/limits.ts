@@ -12,15 +12,17 @@ export const MAX_CAMPAIGNS_PER_REVIEWER = 20;
 export const STALE_UPLOAD_MS = 60 * 60 * 1000;
 
 /**
- * The client's address as seen by the CDN. CloudFront appends the viewer's address to X-Forwarded-For, so the
- * entries a client sends itself come first: prefer CloudFront-Viewer-Address, else the LAST X-Forwarded-For entry
- * (the one the edge added), never the first (spoofable).
+ * The client's address: CloudFront-Viewer-Address, the address CloudFront itself saw (checked on preview: it is the
+ * entry CloudFront appends after any X-Forwarded-For values a client sends, so it cannot be spoofed). X-Forwarded-For
+ * is never used: its first entries come from the client and its last ones are internal hops. Without the header
+ * (local development) every request shares one "unknown" bucket, which is stricter, never looser.
  */
 export function clientIp(h: { get(name: string): string | null }): string {
-  const viewer = h.get("cloudfront-viewer-address");
-  if (viewer) return viewer.replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
-  const xff = (h.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  return xff.at(-1) ?? "unknown";
+  const viewer = h.get("cloudfront-viewer-address")?.trim();
+  if (!viewer) return "unknown";
+  if (viewer.startsWith("[")) return viewer.slice(1, viewer.indexOf("]"));
+  // IPv4 "a.b.c.d:port" or IPv6 "x:y::z:port" (no brackets): drop the trailing port
+  return viewer.replace(/:\d+$/, "");
 }
 
 /** HMAC-SHA256 of the address with a server-side secret; the raw address is never stored. */

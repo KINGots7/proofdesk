@@ -96,7 +96,7 @@ async function main() {
   check("PUT with another Content-Type refused by S3", wrongType.status === 403, String(wrongType.status));
   const wrongSize = await fetch(j.upload.url, { method: "PUT", headers: { "Content-Type": "image/png" }, body: new Uint8Array(5000) });
   check("PUT with another size refused by S3", wrongSize.status === 403, String(wrongSize.status));
-  const okFake = await fetch(j.upload.url, { method: "PUT", headers: { "Content-Type": "image/png" }, body: new Uint8Array(1000).fill(65) });
+  const okFake = await fetch(j.upload.url, { method: "PUT", headers: { "Content-Type": "image/png", "If-None-Match": "*" }, body: new Uint8Array(1000).fill(65) });
   const fakeDone = await fetch(`${APP}/api/public/submissions/${j.submissionId}/complete`, { method: "POST" });
   check("declared PNG that is not an image: PUT ok but complete refuses (415) and deletes it", okFake.status === 200 && fakeDone.status === 415, `${okFake.status}/${fakeDone.status}`);
   const unsigned = await fetch(s1.url.split("?")[0]!);
@@ -153,7 +153,7 @@ async function main() {
     const j2 = (await r2.json()) as { upload: { url: string } };
     console.log("waiting 125 s for the PUT link to expire…");
     await new Promise((res) => setTimeout(res, 125_000));
-    const late = await fetch(j2.upload.url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: new Uint8Array(1000).fill(255) });
+    const late = await fetch(j2.upload.url, { method: "PUT", headers: { "Content-Type": "image/jpeg", "If-None-Match": "*" }, body: new Uint8Array(1000).fill(255) });
     check("PUT link refused after 120 s", late.status === 403, String(late.status));
   }
 

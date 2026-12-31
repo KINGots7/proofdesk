@@ -61,7 +61,8 @@ describe("Phase 3A item 2: limits (enforced in Postgres) and the 429 answer", ()
   it("takes the CDN's address, never the spoofable first X-Forwarded-For entry", () => {
     expect(clientIp(headers({ "cloudfront-viewer-address": "198.51.100.4:51234", "x-forwarded-for": "1.2.3.4, 198.51.100.4" }))).toBe("198.51.100.4");
     expect(clientIp(headers({ "cloudfront-viewer-address": "[2001:db8::1]:443" }))).toBe("2001:db8::1");
-    expect(clientIp(headers({ "x-forwarded-for": "1.2.3.4, 198.51.100.4" }))).toBe("198.51.100.4");
+    expect(clientIp(headers({ "cloudfront-viewer-address": "2001:db8::1:51234" }))).toBe("2001:db8::1");
+    expect(clientIp(headers({ "x-forwarded-for": "1.2.3.4, 198.51.100.4" }))).toBe("unknown");
     expect(clientIp(headers({}))).toBe("unknown");
   });
   it("a PT429 error becomes a 429 with the database's message", async () => {
