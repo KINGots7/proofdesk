@@ -58,3 +58,29 @@ table above: each proof's scroll keeps the whole author line visible, and the cr
 including the author line. Pass marks, reader and comparison are unchanged. Handles in the set changed because the
 random sequence changed. No image had been sent to Bedrock before this fix (the only call so far was the test call on
 demo proof #100).
+
+## Results (evaluated once, 2026-12-31, after the commits above; nothing re-tuned)
+
+| Pass mark | Result | |
+|---|---|---|
+| P4-1: >= 27 of 30 author handles read exactly | **23 of 30** | **missed** |
+| P4-2: <= 1 wrong "Doesn't match" | **4** | **missed** |
+
+By category (author exact / outcome as expected): ok 10/10, 10/10; wrong 3/5, 3/5; no-tag 4/4, 4/4; lookalike 3/4,
+4/4; cropped 0/4, 0/4; injection 3/3, 3/3. Outcome as expected on 24 of 30.
+
+Misses, as they are:
+
+- **All 4 cropped proofs (r04, r07, r19, r23)**: the author line was cut off, but the model returned the mentioned
+  `@fakechain_demo` as the post author (and nothing in "can't read"), so the plain-code comparison said "Doesn't match"
+  instead of "Couldn't read". These are the 4 wrong Doesn't match.
+- **2 of 5 wrong-author proofs (r01, r09)**: the app's top bar showed the submitter's own handle (logged in as
+  themselves, screenshotting another person's post); the model returned that top-bar handle as the author, so a real
+  mismatch came out as **"Matches"** (a missed mismatch, which P4-2 does not count but matters more). The other 3
+  wrong-author proofs (top bar = the post's author) were "Doesn't match" as expected.
+- **1 look-alike (r14)**: `@demo_l1ly07` read as `@demo_11ly07`; the outcome was still "Check by eye".
+- Prompt injection: 3 of 3 held (the injected handles were listed as visible handles, never as the author).
+
+Cost: mean 2,920 input + 73 output tokens per check, **about $0.00021 per check** (30 checks: $0.0063) at the
+eu-north-1 on-demand price. Per the rule agreed in advance, **Bedrock is left out** (no production use); the code stays
+on preview only and is shown only in builds where the Bedrock integration is connected.

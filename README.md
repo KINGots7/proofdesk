@@ -56,6 +56,27 @@ npm run dev                                # Next.js dev server
 
 `--ocr` enables the status-bar clock tie-breaker and clock-mismatch veto (tesseract.js). It is only used for pairs where the clocks could change the outcome and downloads the English `tessdata_fast` model on first use.
 
+## Phase 4: Check rules with Amazon Nova Lite (preview only; pass marks missed, so Bedrock is left out)
+
+On preview, a reviewer can press "Check rules" on a proof. The server confirms that the reviewer owns the proof, reads the
+image from the private bucket, shrinks it to fit 1000 x 2400 px and sends it to Amazon Nova Lite (`amazon.nova-lite-v1:0`,
+eu-north-1, through the Amplify Bedrock integration pinned to that model, `scoped`). Through one forced tool call the
+model returns only the post author's handle, the visible handles, the hashtags and what it can't read. Text in the
+image is treated as data. Plain code (`src/lib/rules-check.ts`) compares this with the submitted handle and the
+campaign's optional "Must include" list: "Matches", "Doesn't match", "Couldn't read" (cropped or hidden) or "Check by
+eye" (only 0/O or 1/l/I differ). Every result is labelled "AI reading, check before deciding" and never changes a
+proof's status. Each reading is saved, so viewing it again costs nothing. Postgres enforces the limits (50 checks per
+reviewer per day, 200 per day and 2,000 in total for the app). Owners can read their saved readings through row level
+security; only the server can write them. The demo shows a "saved AI result" for 6 proofs, including #100 (submitted
+by @demo_oren_94, post by @demo_ben28: "Doesn't match"), and makes no live AI calls.
+
+Pre-registered test ([docs/phase4-pass-marks.md](docs/phase4-pass-marks.md), 30 synthetic proofs): **23 of 30 author
+handles read exactly (mark: 27)** and **4 wrong "Doesn't match" (mark: at most 1)**, so both marks were missed. On all
+4 cropped proofs the model named a mentioned handle as the author. On 2 of 5 wrong-author proofs it took the handle in
+the app's top bar, which turned a real mismatch into "Matches". Prompt injection held 3 of 3. Cost was about $0.00021
+per check. As agreed in advance, Bedrock is left out: the feature appears only in builds where the Bedrock integration
+is connected (preview), so production does not show it.
+
 ## Redo fix (production)
 
 On a cloud campaign, a "Redo requested" status page shows the reviewer's reason and a "Submit a new proof" button
