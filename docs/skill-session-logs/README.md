@@ -2,7 +2,7 @@
 
 Short excerpts from Claude Code sessions showing that the locally installed `aws-amplify` skill (v3, Amplify Gen 3) was loaded through the Skill tool and its `aws amplifygen3` commands were used. The raw `.jsonl` logs are kept outside this repository.
 
-Redacted throughout: the AWS account ID (`<ACCOUNT_ID>`), ARNs that contain it, role session IDs, emails, local paths (shown as `<project>` or `~`), the smoke-test bucket name, presigned URLs and the throwaway smoke app's URL. No keys or tokens appear in the logs used here. Commands are shortened; outputs are trimmed with `…`.
+Redacted throughout: the AWS account ID (`<ACCOUNT_ID>`), ARNs that contain it, role session IDs, emails, local paths (shown as `<project>` or `~`), the smoke-test and Phase 2 bucket names, test-account emails and passwords, the publishable key, presigned URLs and the throwaway smoke app's URL. No keys or tokens appear in the logs used here. Commands are shortened; outputs are trimmed with `…`.
 
 | File | Session | What it shows |
 |-|-|-|
@@ -11,5 +11,7 @@ Redacted throughout: the AWS account ID (`<ACCOUNT_ID>`), ARNs that contain it, 
 | [03-phase1-skill-check.md](03-phase1-skill-check.md) | Phase 1 resume (2026-12-31) | Skill loaded to check how ProofDesk deploys (no aws commands) |
 | [04-proofdesk-deploy.md](04-proofdesk-deploy.md) | release (2026-12-31) | ProofDesk created and deployed to `preview` |
 | [05-phase15.md](05-phase15.md) | Phase 1.5 (2026-12-31) | Skill loaded; Phase 1.5 redeployed to `preview`; live check of What's different, 390/600px layout, favicon |
+| [06-phase16.md](06-phase16.md) | Phase 1.6 (2026-12-31) | Skill read from its files; Phase 1.6 (fallback) redeployed to `preview`; live check of the queue and Rule rows |
+| [07-phase2.md](07-phase2.md) | Phase 2 (2026-12-31) | Skill references read; backend added, private bucket, S3 integration, deploy with migration, db lint, scoped session policy, test users, RLS/upload/delete checks |
 
 All sessions used region `eu-north-1`, `preview` only, permissions `scoped`.

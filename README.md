@@ -20,6 +20,7 @@ The duplicate check runs **in the browser** (and in Node for tests and evaluatio
 - `scripts/eval-stage2.ts`: Phase 1.5 second stage over first-stage eval rows; `scripts/parity-stage2.ts`: TypeScript vs Python prototype parity
 - `eval/samepost/`: Phase 1 same-post test set (200 fake people screenshotting 5 fake posts, plus 50 copies; `generate.py --samepost`; images not committed, `SHA256SUMS` identifies them)
 - `src/app/demo/`: demo hub: the preloaded review queue (`/c/demo`) and "Try to fool it" (`/demo/fool`, edits in `src/lib/edits.ts`)
+- Phase 2 (cloud, preview only): `migrations/` (Postgres tables, grants, row level security), `src/server/` (S3 presigning, upload validation, backend clients), `src/app/api/` (contributor and reviewer routes), `src/app/signin`, `src/app/cloud` (reviewer campaigns), `src/app/s/` (contributor upload and status), `src/components/Dashboard.tsx` (review queue shared by local and cloud mode), `src/data/cloud-store.ts`, `scripts/check-phase2.ts` (RLS, upload and delete checks against preview); see [docs/phase2.md](docs/phase2.md)
 - `eval/spike-reference/`: the Python feasibility spike the engine was ported from
 
 ## How it decides
@@ -54,6 +55,15 @@ npm run dev                                # Next.js dev server
 ```
 
 `--ocr` enables the status-bar clock tie-breaker and clock-mismatch veto (tesseract.js). It is only used for pairs where the clocks could change the outcome and downloads the English `tessdata_fast` model on first use.
+
+## Phase 2 (preview only; details: [docs/phase2.md](docs/phase2.md))
+
+Reviewers sign in with email and password and see only their own campaigns (Postgres row level security). Contributors
+upload through the campaign link with no account: the server returns a 120 s presigned S3 PUT link (JPEG, PNG or
+WebP, at most 10 MB, type and size signed), then checks the stored file's first bytes. The reviewer's browser downloads
+each proof through a 300 s link, fingerprints it with the same engine and saves fingerprints and results. Deleting a
+campaign removes its rows and images; an S3 lifecycle rule expires any image after 90 days. On preview, 46 of 46
+checks passed with two reviewer accounts and one anonymous visitor. Not on production; no Bedrock yet.
 
 ## Phase 1.6 results (details: [docs/eval-results.md](docs/eval-results.md), "Phase 1.6")
 
@@ -99,7 +109,7 @@ Screenshots: [docs/phase1-likely-copy.png](docs/phase1-likely-copy.png), [docs/p
 
 ## Deploy (AWS Amplify Gen 3)
 
-A standard Next.js app with no backend. `amplify.jsonc` was written by `aws amplifygen3 create --name proofdesk --region eu-north-1`, which detects Next.js (build `npx @aws-amplifygen3/adapter-nextjs`, output `.amplify`), and `aws amplifygen3 deploy` (default environment `preview`) builds it on the service. Preview: https://preview-h4xl--proofdesk.amplify.app The adapter runs `npm run build`, whose `prebuild` copies the tesseract.js worker into `public/tesseract`. `eval/private/` and `eval/out/` are git-ignored, so a deploy never uploads them.
+A Next.js app with, since Phase 2, an Amplify Gen 3 backend (Postgres, sign-in) and an S3 integration on `preview`. `amplify.jsonc` was written by `aws amplifygen3 create --name proofdesk --region eu-north-1`, which detects Next.js (build `npx @aws-amplifygen3/adapter-nextjs`, output `.amplify`), and `aws amplifygen3 deploy` (default environment `preview`) builds it on the service. Preview: https://preview-h4xl--proofdesk.amplify.app The adapter runs `npm run build`, whose `prebuild` copies the tesseract.js worker into `public/tesseract`. `eval/private/` and `eval/out/` are git-ignored, so a deploy never uploads them.
 
 ## License
 
