@@ -25,3 +25,15 @@ Local screenshots (demo / synthetic data only), in `docs/screenshots/`:
   (scrollWidth = innerWidth); the link is clipped with an ellipsis on one line.
 - Observation: in case 1 a grey rule footnote under "What's different" ("Likely copy needs at most 1% ...") is
   still shown; the grey intro and the "cannot be a Likely copy" line are replaced as asked.
+
+## Deploy
+- Preview: `aws amplifygen3 deploy -e preview` -> **rll9q46qr8**, succeeded (0 migrations applied, 3 skipped).
+  Page check: 15/15 (direct open + refresh). Wording, Signals and copy link checked on preview at 390px and WebKit
+  375x667 / 390x844 / 430x932: no horizontal overflow, no page errors.
+- Production (reviewer's yes, conditions met): `aws amplifygen3 deploy -e production` -> **f1kofwt5ql**, succeeded,
+  scoped. Page check: 15/15. Same wording and copy-link checks on production: pass; Chrome clipboard read back the
+  submission link after "Copy link".
+- Production screenshots: `docs/screenshots/phase3d-prod-390-case1-identical-no-bar.png`,
+  `docs/screenshots/phase3d-prod-copy-link-webkit-390x844-copied.png`.
+- Not checked: the true crop #3 Dora / #5 Love on production (Mohammed rechecks it himself); real iPhone Safari
+  (WebKit emulation only); Bedrock (not started).
