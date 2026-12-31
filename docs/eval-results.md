@@ -584,3 +584,81 @@ set; measured 53-57.
 
 Signals table: the rule is now on its own full-width line under each signal (the "Rule" column was clipped):
 [phase16-signals-rule.png](phase16-signals-rule.png), [phase16-signals-rule-390px.png](phase16-signals-rule-390px.png).
+
+## Phase 3C: crop rescue rule (2026-12-31)
+
+Rule and pass marks pre-registered in `docs/phase3c-pass-marks.md` (commit `878fd64`, pushed before the rule was run
+on any set and before `eval/samepost4/` existed). One new value: `rescueMinInliers` = 150. No other threshold changed.
+Scripts: `scripts/eval-rescue.ts` (before / after rows), `scripts/eval-per-person.ts` (unchanged method),
+`scripts/p3c-summary.ts`. Outputs (not committed): `eval/out/report-p3c-{before,after}-*.json`,
+`eval/out/per-person-p3c-{before,after}.{json,md}`, `eval/out/p3c-summary.md`, `eval/out/p3c-demo.json`.
+
+### What the rule changed (pairs the first stage did not flag, c >= 150, difference check passed)
+
+| Set | Level | candidates | now Needs a look | of which copies of the same screen | other (a copy vs another person's original) | honest original vs original |
+|---|---|---|---|---|---|---|
+| synthetic | delivered / whatsapp / telegram / double | 26 / 25 / 24 / 25 | 2 / 2 / 0 / 2 | all | 0 | 0 |
+| real | all four | 22 / 19 / 19 / 18 | 0 | - | - | 0 |
+| samepost | delivered / whatsapp / telegram / double | 61 / 123 / 72 / 79 | 1 / 4 / 6 / 7 | 0 / 1 / 0 / 0 | 1 / 3 / 6 / 7 | 0 |
+| samepost2 | delivered / whatsapp / telegram / double | 218 / 278 / 182 / 162 | 0 / 0 / 1 / 1 | 0 / 0 / 1 / 1 | 0 | 0 |
+| samepost3 | delivered / whatsapp / telegram / double | 126 / 180 / 122 / 115 | 0 / 0 / 1 / 4 | 0 | 0 / 0 / 1 / 4 | 0 |
+| samepost4 (new crop set) | delivered / whatsapp / telegram / double | 1451 / 1432 / 1362 / 1364 | 60 / 57 / 49 / 50 | 26 / 25 / 22 / 22 | 34 / 32 / 27 / 27 | 0 / 0 / 0 / 1 |
+| demo (100 proofs, delivered) | - | 30 | 0 | - | - | 0 (honest proofs flagged 11 -> 11 of 90; copies 10 -> 10 of 10) |
+
+### New crop set (samepost4): copies caught (Likely copy + Needs a look), before -> after
+
+| Level | crops from the top | crops from the bottom | crops from both | re-renders |
+|---|---|---|---|---|
+| delivered | 0 -> 6 / 10 | 0 -> 10 / 10 | 0 -> 10 / 10 | 10 -> 10 / 10 |
+| whatsapp | 0 -> 5 / 10 | 0 -> 10 / 10 | 0 -> 10 / 10 | 10 -> 10 / 10 |
+| telegram | 0 -> 5 / 10 | 0 -> 9 / 10 | 0 -> 8 / 10 | 10 -> 10 / 10 |
+| double | 0 -> 5 / 10 | 0 -> 9 / 10 | 0 -> 8 / 10 | 10 -> 10 / 10 |
+
+Every crop still missed has fewer than 150 content inliers (top crops: 0-124; bottom / both at telegram and double:
+115-143); none was missed by the difference check. Top crops are weakest because the content band (13-88% of the
+height) moves with the crop and the blurry image fills most of it. Not re-tuned (pre-registered: no re-tuning).
+
+### P3C-2: honest people flagged at N = 100 (independent-pairs model, 10,000 campaigns), before -> after
+
+| Set | Level | honest pairs flagged before -> after | honest people flagged at N=100, before | after | delta (points) | P3C-2 (<= 2) | N=500 before -> after | copies caught (pairs) before -> after |
+|---|---|---|---|---|---|---|---|---|
+| synthetic tuning | delivered | 5 -> 5 of 190 | 64.69% | 64.69% | +0.00 | met | 92.4% -> 92.4% | 31 -> 31 of 32 |
+| synthetic tuning | whatsapp | 5 -> 5 of 190 | 64.68% | 64.68% | +0.00 | met | 92.4% -> 92.4% | 31 -> 31 of 32 |
+| synthetic tuning | telegram | 8 -> 8 of 190 | 76.64% | 76.64% | +0.00 | met | 95.3% -> 95.3% | 32 -> 32 of 32 |
+| synthetic tuning | double | 10 -> 10 of 190 | 81.06% | 81.06% | +0.00 | met | 96.2% -> 96.2% | 32 -> 32 of 32 |
+| synthetic heldout | delivered | 8 -> 8 of 190 | 76.52% | 76.52% | +0.00 | met | 95.2% -> 95.2% | 27 -> 28 of 28 |
+| synthetic heldout | whatsapp | 4 -> 4 of 190 | 58.13% | 58.13% | +0.00 | met | 90.5% -> 90.5% | 26 -> 28 of 28 |
+| synthetic heldout | telegram | 5 -> 5 of 190 | 64.63% | 64.63% | +0.00 | met | 92.4% -> 92.4% | 28 -> 28 of 28 |
+| synthetic heldout | double | 5 -> 5 of 190 | 64.67% | 64.67% | +0.00 | met | 92.4% -> 92.4% | 26 -> 28 of 28 |
+| real tuning | delivered | 0 -> 0 of 28 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 11 -> 11 of 11 |
+| real tuning | whatsapp | 0 -> 0 of 28 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 11 -> 11 of 11 |
+| real tuning | telegram | 0 -> 0 of 28 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 11 -> 11 of 11 |
+| real tuning | double | 0 -> 0 of 28 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 11 -> 11 of 11 |
+| real heldout | delivered | 0 -> 0 of 21 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 9 -> 9 of 9 |
+| real heldout | whatsapp | 0 -> 0 of 21 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 9 -> 9 of 9 |
+| real heldout | telegram | 0 -> 0 of 21 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 9 -> 9 of 9 |
+| real heldout | double | 0 -> 0 of 21 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 9 -> 9 of 9 |
+| samepost | delivered | 2288 -> 2288 of 3900 | 98.29% | 98.29% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost | whatsapp | 2283 -> 2283 of 3900 | 98.29% | 98.29% | +0.00 | met | 99.7% -> 99.7% | 49 -> 50 of 50 |
+| samepost | telegram | 2291 -> 2291 of 3900 | 98.30% | 98.30% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost | double | 2292 -> 2292 of 3900 | 98.30% | 98.30% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost2 | delivered | 2353 -> 2353 of 3900 | 98.35% | 98.35% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost2 | whatsapp | 2336 -> 2336 of 3900 | 98.33% | 98.33% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost2 | telegram | 2390 -> 2390 of 3900 | 98.37% | 98.37% | +0.00 | met | 99.7% -> 99.7% | 49 -> 50 of 50 |
+| samepost2 | double | 2403 -> 2403 of 3900 | 98.37% | 98.37% | +0.00 | met | 99.7% -> 99.7% | 49 -> 50 of 50 |
+| samepost3 | delivered | 2735 -> 2735 of 3900 | 98.57% | 98.57% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost3 | whatsapp | 2719 -> 2719 of 3900 | 98.57% | 98.57% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost3 | telegram | 2745 -> 2745 of 3900 | 98.60% | 98.60% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost3 | double | 2746 -> 2746 of 3900 | 98.57% | 98.57% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost4 | delivered | 532 -> 532 of 2175 | 95.89% | 95.89% | +0.00 | met | 99.2% -> 99.2% | 10 -> 36 of 40 |
+| samepost4 | whatsapp | 544 -> 544 of 2175 | 95.99% | 95.99% | +0.00 | met | 99.2% -> 99.2% | 10 -> 35 of 40 |
+| samepost4 | telegram | 548 -> 548 of 2175 | 96.01% | 96.01% | +0.00 | met | 99.2% -> 99.2% | 10 -> 32 of 40 |
+| samepost4 | double | 561 -> 562 of 2175 | 96.14% | 96.15% | +0.01 | met | 99.2% -> 99.2% | 10 -> 32 of 40 |
+
+P3C-2 over all rows above: **met**
+
+Demo campaign: honest proofs flagged 11 -> 11 of 90 (P3C-2 met). Synthetic / real "honest pairs" here include the stored Phase 1.6 "same-post" rows, shown as Needs a look in the app (diffSamePost off).
+
+Caveat: on the same-post sets the shipped rule already flags 96-99% of honest people at N = 100, so this mark can barely move there; the informative rows are synthetic, real and demo, where the rule flagged no honest original-vs-original pair.
+
+P3C-1 (the reviewer's real pair) is measured on production after the deploy: see docs/skill-session-logs/11-phone-miss.md.
