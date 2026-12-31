@@ -16,5 +16,6 @@ Redacted throughout: the AWS account ID (`<ACCOUNT_ID>`), ARNs that contain it, 
 | [08-phase3a.md](08-phase3a.md) | Phase 3A (2026-12-31) | Skill loaded via the Skill tool; CORS if-none-match, IP hash secret, deploy with limits migration, client-address investigation, Phase 3A 31/31, RLS rerun 46/46, db lint; Phase 3B prepared only |
 | [09-phase3b.md](09-phase3b.md) | Phase 3B (2026-12-31) | Skill loaded via the Skill tool; preview: limit 60 migration, cleanup on every start, Phase 3A 36/36, RLS 46/46; production: bucket, integration, secret, deploy, CORS, lint, health, reviewer sign-up and campaign; HEALTH_URL and health Action |
 | [10-demo-503-fix.md](10-demo-503-fix.md) | /c/demo fix (2026-12-31) | Skill loaded via the Skill tool; runtime log showed `indexedDB is not defined`; lazy IndexedDB open; preview and production deploys; every page opened directly and refreshed, 15/15 on both; health Action page check |
+| [11-phone-miss.md](11-phone-miss.md) | Phase 3C (2026-12-31) | Skill loaded via the Skill tool; read-only production fingerprint diagnosis; crop rescue rule pre-registered; Run check again / Not checked yet; preview and production deploys (scoped), 15/15 pages; rerun on the phone campaign (still missed, reason measured) |
 
-All sessions used region `eu-north-1` and permissions `scoped`; sessions 01-08 used `preview` only, sessions 09 and 10 also `production`.
+All sessions used region `eu-north-1` and permissions `scoped`; sessions 01-08 used `preview` only, sessions 09, 10 and 11 also `production`.

@@ -662,3 +662,10 @@ Demo campaign: honest proofs flagged 11 -> 11 of 90 (P3C-2 met). Synthetic / rea
 Caveat: on the same-post sets the shipped rule already flags 96-99% of honest people at N = 100, so this mark can barely move there; the informative rows are synthetic, real and demo, where the rule flagged no honest original-vs-original pair.
 
 P3C-1 (the reviewer's real pair) is measured on production after the deploy: see docs/skill-session-logs/11-phone-miss.md.
+
+### P3C-1: the reviewer's real pair (production, after the deploy): missed
+
+"Run check again" on the cropped proof: still not flagged. First stage: 511 inliers, 5 of 10 strips, hash 17 (from
+the stored fingerprints). Difference check: aligned, 90 of 577 body tiles differ (15.6%; the rule needs <= 1%). The
+interface is pixel-identical; the large image region and one band above it differ. Details:
+`docs/phase3c-pass-marks.md`, "Pre-registration record".

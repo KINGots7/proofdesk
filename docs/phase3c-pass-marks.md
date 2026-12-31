@@ -76,3 +76,17 @@ changing thresholds, with results before and after reported.
 
 Known limits: the new set is synthetic, from the same renderer; 40 copies give coarse catch rates; the real pair is
 one pair.
+
+## Pre-registration record
+
+- Pre-registration commit: **878fd64** (2026-12-31), pushed to `origin/main` before the rule was run on any set;
+  `eval/samepost4/` did not exist at that commit. Set generated right after it (`generate.py --samepost4`, 190 images),
+  evaluated once. Results: `docs/eval-results.md`, "Phase 3C". No threshold changed afterwards.
+- **P3C-2: met** on every set / split / level (largest change +0.01 points: samepost4 double; demo 11 -> 11 of 90).
+- **P3C-1: missed.** After the production deploy (m6klhhjjfx), "Run check again" on the cropped proof left it
+  not flagged. The difference check on the real pair (images downloaded to a temp folder outside the repo, deleted
+  right after): aligned (719 inliers), 577 body tiles, **90 differ (15.6% > 1%)**, status bar cropped off. The text and
+  interface rows are pixel-identical; the differing tiles are in the large image (one block of 67 tiles, B rows ~600-1650)
+  and one band above it (B rows 150-299), where the pixels really differ (mean |diff| 13-29 of 255; elsewhere < 0.5). Both
+  files are SDR Display P3 (cICP 12/13/0/1), so not an HDR re-render; consistent with an animated image / video that
+  moved between two captures. Per section 3 the rule stays and nothing is re-tuned.
