@@ -179,14 +179,14 @@ export default function FoolClient() {
             <Slider label="Resize" value={edits.scale} min={20} max={100} onChange={set("scale")} />
             <Slider label="JPEG quality" value={edits.quality} min={10} max={100} unit="" onChange={set("quality")} />
             <Slider label="Border" value={edits.border} min={0} max={20} onChange={set("border")} />
-            <label style={{ display: "grid", gridTemplateColumns: "150px 1fr", alignItems: "center", gap: 8, fontSize: 13, margin: "6px 0" }}>
+            <label style={{ display: "grid", gridTemplateColumns: "minmax(0, 120px) minmax(0, 1fr)", alignItems: "center", gap: 8, fontSize: 13, margin: "6px 0" }}>
               <span>Border colour</span>
               <input type="color" value={edits.borderColor} onChange={(e) => set("borderColor")(e.target.value)} style={{ width: 60 }} />
             </label>
-            <label style={{ display: "grid", gridTemplateColumns: "150px 1fr", alignItems: "center", gap: 8, fontSize: 13, margin: "6px 0" }}>
+            <label style={{ display: "grid", gridTemplateColumns: "minmax(0, 120px) minmax(0, 1fr)", alignItems: "center", gap: 8, fontSize: 13, margin: "6px 0" }}>
               <span>Status-bar clock</span>
               <input value={edits.clock} placeholder="unchanged (type e.g. 9:41)" onChange={(e) => set("clock")(e.target.value)} data-testid="clock-input"
-                style={{ padding: "5px 8px", font: "inherit", border: "1px solid #d1d5db", borderRadius: 6 }} />
+                style={{ padding: "5px 8px", font: "inherit", border: "1px solid #d1d5db", borderRadius: 6, width: "100%", minWidth: 0 }} />
             </label>
           </div>
           <button className="btn primary" style={{ marginTop: 14 }} disabled={!source || !!busy || !subs.length} onClick={check} data-testid="check">

@@ -423,3 +423,89 @@ recompressed 60% q45: 2 Likely, 4 Needs a look; white border: 5 Likely, 1 Needs 
 (feature match kept for review)"). Heavier manual edits do get through and the page says "Not flagged: you fooled it":
 cropping 35% off the top and bottom, 20%+30% crop with 50% resize and quality 30, and 40%+20% crop with 40% resize and
 quality 20 were not flagged; resizing to 25% at quality 15 and cropping 25% off both sides were "Needs a look".
+
+## Phase 1.5: second stage (difference check), fresh same-post test set (2026-12-31)
+
+Pre-registration: `docs/phase15-pass-marks.md`, committed in **2629210** (2026-12-31 01:13 UTC) together with the rule
+(`src/engine/config.ts`, `diff*`), the port (`src/engine/difference.ts`) and the generator mode for the fresh set. The fresh
+set `eval/samepost2` (seed 20261231, 5 new fake posts, 200 originals + 50 copies) was generated after that commit
+(`labels.json` written 01:14 UTC) and evaluated **once**: first stage `scripts/eval.ts --datasets samepost2` (clock OCR on,
+lazy; 6,125 within-post pairs per level), second stage `scripts/eval-stage2.ts`, per person `scripts/eval-per-person.ts`
+(pre-registered Phase 1 method, 10,000 campaigns, seed 20261230). Nothing was tuned or changed after the run. The first
+stage was not changed in Phase 1.5, so the earlier sets were rerun by applying the second stage to the existing Phase 1
+rows (`eval/out/report.json`, `eval/out/report-samepost-{level}.json`). Outputs (not committed):
+`eval/out/report-stage2-*.json`, `eval/out/per-person-phase15.{json,md}`.
+
+Port check before the commit: level agreement with the reviewer's Python prototype 241/241 (Phase 1 same-post subset) and
+36/36 (synthetic posts p01, p04, p06), tile counts identical for almost every pair (`scripts/parity-stage2.ts`).
+
+### Pass marks (fresh same-post set, every level)
+
+| Mark | delivered | whatsapp | telegram | double | Result |
+|---|---|---|---|---|---|
+| P15-1: <= 2% of honest people "Likely copy", N = 100 (mean, independent model) | 0.0% | 0.0% | 0.0% | 0.0% | **met as measured** (0 of 3,900 honest pairs at every level; see caveat) |
+| P15-2: >= 90% of copies caught, both levels (per pair) | 50/50 (100%) | 50/50 (100%) | 49/50 (98%) | 49/50 (98%) | **met** |
+
+Caveat, stated plainly: P15-1 rests on zero events. 0 of 3,900 honest pairs per level is a rule-of-three 95% bound of
+0.08% per pair, which would mean up to **3.7%** of honest people at N = 100 (17% at N = 500) in the independent model. So
+the data do not rule out a rate above the 2% mark; they only fail to contradict it. The miss at telegram / double is
+`s14u21_a` (a copyA file edit the first stage does not flag; the second stage cannot catch what the first stage misses).
+
+### Copies by level and type (per pair, vs own original)
+
+| Set | Level | copyA (file edits) L / N / missed | copyB re-rendered L / N / missed | clock-only edits L / N / missed | all copies: Likely copy | caught |
+|---|---|---|---|---|---|---|
+| fresh same-post | delivered | 19 / 1 / 0 | 15 / 5 / 0 | 0 / 10 / 0 | 34/50 (68%) | 50/50 |
+| fresh same-post | whatsapp | 19 / 1 / 0 | 15 / 5 / 0 | 0 / 10 / 0 | 34/50 (68%) | 50/50 |
+| fresh same-post | telegram | 18 / 1 / 1 | 15 / 5 / 0 | 0 / 10 / 0 | 33/50 (66%) | 49/50 |
+| fresh same-post | double | 18 / 1 / 1 | 15 / 5 / 0 | 0 / 10 / 0 | 33/50 (66%) | 49/50 |
+| Phase 1 same-post | delivered | 19 / 1 / 0 | 15 / 5 / 0 | 0 / 10 / 0 | 34/50 (68%) | 50/50 |
+| Phase 1 same-post | whatsapp | 18 / 1 / 1 | 15 / 5 / 0 | 0 / 10 / 0 | 33/50 (66%) | 49/50 |
+| Phase 1 same-post | telegram | 19 / 1 / 0 | 14 / 6 / 0 | 0 / 10 / 0 | 33/50 (66%) | 50/50 |
+| Phase 1 same-post | double | 20 / 0 / 0 | 15 / 5 / 0 | 0 / 10 / 0 | 35/50 (70%) | 50/50 |
+
+Clock-only edits are all "Needs a look" now (Phase 1: all "Likely copy"), as intended: the status bar differs.
+
+### Honest people (independent model; N = 100 / N = 500, mean % of people)
+
+| Set | Level | honest pairs: Likely / Needs a look | N=100 Likely | N=100 Needs a look only | N=500 Likely | N=500 Needs a look only |
+|---|---|---|---|---|---|---|
+| fresh same-post | delivered | 0 / 2353 of 3900 | 0.0% | 98.3% | 0.0% | 99.7% |
+| fresh same-post | whatsapp | 0 / 2336 of 3900 | 0.0% | 98.3% | 0.0% | 99.7% |
+| fresh same-post | telegram | 0 / 2390 of 3900 | 0.0% | 98.4% | 0.0% | 99.7% |
+| fresh same-post | double | 0 / 2403 of 3900 | 0.0% | 98.4% | 0.0% | 99.7% |
+| Phase 1 same-post | each level | 0 / 2283-2292 of 3900 | 0.0% | 98.3% | 0.0% | 99.7% |
+| synthetic held-out | each level | 0 / 4-8 of 190 | 0.0% | 58-77% | 0.0% | 90-95% |
+| real held-out | each level | 0 / 0 of 21 | 0.0% | 0.0% | 0.0% | 0.0% |
+
+Image-draw model (one post per campaign): same-post sets 0.0% Likely, about 97.8-97.9% Needs a look at N = 100.
+
+On the same-post sets, the second stage moved every honest "Likely copy" (fresh set 512-592 pairs per level, Phase 1 set
+715-800) to "Needs a look": 2,294-2,359 honest flagged pairs per level had differing content areas, 42-44 a differing
+status bar. It does not clear them, by design: the first stage still flags about 60% of honest same-post pairs, so
+**nearly every honest person in a single-post campaign is "Needs a look"**. The second stage fixes the level, not the
+flag rate; reducing that rate is first-stage work and was out of scope (flag thresholds are frozen).
+
+### Original synthetic and real sets, rerun with the second stage
+
+| Set | Level | copies Likely copy | copies Needs a look | caught (both levels) | honest Likely copy (pairs) |
+|---|---|---|---|---|---|
+| synthetic held-out | delivered / whatsapp / telegram / double | 25, 25, 26, 25 of 28 | 2, 1, 2, 1 | 27, 26, 28, 26 of 28 (92.9-100%) | 0 of 190 |
+| synthetic tuning | delivered / whatsapp / telegram / double | 24, 24, 24, 25 of 32 | 7, 7, 8, 7 | 31, 31, 32, 32 of 32 | 0 of 190 |
+| real held-out | every level | 7 of 9 | 2 | 9/9 | 0 of 21 |
+| real tuning | every level | 11 of 11 | 0 | 11/11 | 0 of 28 |
+
+Against P15-1 / P15-2 (not the gate): synthetic held-out and real held-out meet both as measured, with the same zero-event
+caveat as in Phase 1 (bounds 1.58% and 14.3% per pair). "Likely copy" among caught synthetic held-out copies rose from
+50-71% (Phase 1) to 89-93%; the catch rate is unchanged, since the second stage does not flag.
+
+### Demo campaign (Phase 1.5)
+
+Built from a new synthetic set (`python eval/generator/generate.py --demo`, seed 20261232; labels in
+`eval/demoset/labels.json`), composition fixed before generating: 90 contributors who each screenshot **their own** fake
+post (own name, text, replies, phone, theme, clock), plus 10 copies of 10 different proofs (4 file edits, 4 re-renders, 2
+clock-only edits); copiers submit 20 min to 36 h after the proof they copy. `scripts/build-demo.ts` runs both stages on
+all 4,950 pairs and keeps every flag. Result: **21 of 100 flagged**: all 10 copies (8 Likely copy, the 2 clock edits
+Needs a look) and **11 of 90 honest contributors "Needs a look"** (0 honest Likely copy). The reviewer asked for 10-15
+flagged; 21 is what the engine produces on this mix, and it was not brought down by removing or re-rolling honest proofs
+that got flagged. It is consistent with the honest "Needs a look" rates above.

@@ -88,4 +88,10 @@ compares pixels of B aligned onto A, so a copy that is re-rendered (counts, badg
 
 ## Pre-registration record
 
-(added in a later commit)
+- Pre-registration commit: **2629210b8d68020db4f81f1896fc10571367f2b6** (`2629210`), 2026-12-31 02:13:23 +0100
+  (01:13 UTC). `eval/samepost2/` did not exist at that commit.
+- Fresh set generated right after it with the committed generator (`labels.json` written 01:14 UTC;
+  `eval/samepost2/labels.json` and `SHA256SUMS` committed afterwards, images not committed).
+- Evaluated once: `eval/out/report-samepost2-{level}.json` (first stage), `eval/out/report-stage2-samepost2-{level}.json`
+  (second stage), `eval/out/per-person-phase15.json`. Results and pass / fail: `docs/eval-results.md`, "Phase 1.5".
+  Nothing was changed after the run.
