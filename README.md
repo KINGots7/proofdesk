@@ -56,6 +56,16 @@ npm run dev                                # Next.js dev server
 
 `--ocr` enables the status-bar clock tie-breaker and clock-mismatch veto (tesseract.js). It is only used for pairs where the clocks could change the outcome and downloads the English `tessdata_fast` model on first use.
 
+## Phase 3A (preview only; details: [docs/phase3a.md](docs/phase3a.md))
+
+Creating a campaign now means signing in and creating a cloud campaign (local creation removed; the demo is
+unchanged). Postgres enforces 10 upload starts per hashed address per hour, 500 submissions per campaign and 20
+campaigns per reviewer, answered with a clear 429. Each upload link works once (`If-None-Match: *` is signed), image
+links are refreshed before they expire and retried once, abandoned uploads older than an hour are deleted on each
+upload start, and `/api/health` is called daily by a GitHub Action. On preview: 31 of 31 Phase 3A checks and 46 of 46
+Phase 2 checks passed. Production (Phase 3B) is prepared in [docs/phase3b-plan.md](docs/phase3b-plan.md), not run.
+ProofDesk is strongest when each person submits their own post; see [docs/pitch.md](docs/pitch.md).
+
 ## Phase 2 (preview only; details: [docs/phase2.md](docs/phase2.md))
 
 Reviewers sign in with email and password and see only their own campaigns (Postgres row level security). Contributors
