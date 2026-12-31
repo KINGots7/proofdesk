@@ -19,7 +19,7 @@ export interface DemoPair {
 
 const s = (id: string, name: string, handle: string, submittedAt: string): DemoSubmission => ({
   id,
-  src: `/demo/${id}.jpg`,
+  src: `/demo/pairs/${id}.jpg`,
   name,
   handle,
   submittedAt,

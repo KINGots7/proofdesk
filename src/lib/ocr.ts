@@ -6,7 +6,7 @@
  */
 import { compareFingerprintsWithClock } from "@/engine/analyze";
 import { TesseractClockReader } from "@/engine/clock-tesseract";
-import type { CompareResult, Fingerprint, ImageDataLike } from "@/engine/types";
+import type { CompareResult, Fingerprint, GreyImage, ImageDataLike } from "@/engine/types";
 
 let reader: TesseractClockReader | null = null;
 export function clockReader(): TesseractClockReader {
@@ -30,4 +30,39 @@ export async function compareWithClock(
   if (!first.needsClock) return first;
   const [a, b] = await Promise.all([fpA.clock === undefined ? images.a?.() : undefined, fpB.clock === undefined ? images.b?.() : undefined]);
   return compareFingerprintsWithClock(fpA, fpB, { a, b }, { clockReader: clockReader() });
+}
+
+/** 585 px grey images computed from decoded images, cached per image object (the engine caches its ORB per grey). */
+const greyCache = new WeakMap<object, GreyImage>();
+export async function greyOfImage(img: ImageDataLike): Promise<GreyImage> {
+  let g = greyCache.get(img);
+  if (!g) {
+    const { greyForDifference } = await import("@/engine/difference");
+    g = greyForDifference(img);
+    greyCache.set(img, g);
+  }
+  return g;
+}
+
+/**
+ * The full Phase 1.5 check: first stage (compareWithClock) and, only for pairs it flags, the second-stage difference
+ * check, which sets the level. Grey images come from `greys` (stored per proof) or are computed from `images`.
+ * When neither is available the flagged pair stays "needs-a-look" (never "likely-copy").
+ */
+export async function compareTwoStage(
+  fpA: Fingerprint,
+  fpB: Fingerprint,
+  images: { a?: () => Promise<ImageDataLike>; b?: () => Promise<ImageDataLike> },
+  greys: { a?: () => Promise<GreyImage | undefined>; b?: () => Promise<GreyImage | undefined> } = {},
+): Promise<CompareResult> {
+  const first = await compareWithClock(fpA, fpB, images);
+  if (first.verdict === "not-flagged") return first;
+  const get = async (g?: () => Promise<GreyImage | undefined>, im?: () => Promise<ImageDataLike>) => {
+    const stored = g ? await g().catch(() => undefined) : undefined;
+    if (stored) return stored;
+    return im ? greyOfImage(await im()) : undefined;
+  };
+  const [ga, gb] = await Promise.all([get(greys.a, images.a), get(greys.b, images.b)]);
+  const { applyDifference, differenceCheck } = await import("@/engine/difference");
+  return applyDifference(first, ga && gb ? differenceCheck(ga, gb) : undefined);
 }

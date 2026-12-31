@@ -32,3 +32,5 @@ __pycache__/
 public/tesseract/worker.min.js
 public/tesseract/tesseract-core*
 eval/samepost/images/
+eval/samepost2/images/
+eval/demoset/images/

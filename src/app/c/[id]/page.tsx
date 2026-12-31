@@ -10,15 +10,15 @@ import type { Campaign, Submission } from "@/data/types";
 import { csvFileName, parseMappingCsv, planBatch, submissionsCsv, type BatchPlanItem } from "@/data/csv";
 import { engineChecker, ensureDemo } from "@/lib/check";
 import { ImageWithOverlay, SignalsTable, fmtTime } from "../../review/ReviewClient";
-import { EvidenceList, VerdictBadge, verdictExplainer } from "@/components/verdict";
+import { EvidenceList, VerdictBadge, WhatsDifferent, verdictExplainer } from "@/components/verdict";
 
 const FILTER_LABEL: Record<QueueFilter, string> = {
   all: "All", "likely-copy": "Likely copy", "needs-a-look": "Needs a look", pending: "Pending", approved: "Approved", rejected: "Rejected", "redo-requested": "Redo requested",
 };
 
-function Side({ s, label, side, result }: { s: Submission; label: string; side: "a" | "b"; result: Parameters<typeof ImageWithOverlay>[0]["result"] }) {
+function Side({ s, label, side, result, mode }: { s: Submission; label: string; side: "a" | "b"; result: Parameters<typeof ImageWithOverlay>[0]["result"]; mode: "matches" | "diff" }) {
   const src = useImageUrl(s);
-  return <ImageWithOverlay sub={{ id: s.id, src, name: s.name, handle: s.handle, submittedAt: s.submittedAt }} label={label} side={side} result={result} width={250} />;
+  return <ImageWithOverlay sub={{ id: s.id, src, name: s.name, handle: s.handle, submittedAt: s.submittedAt }} label={label} side={side} result={result} width={250} mode={mode} />;
 }
 
 function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submission[]; num: Map<string, number>; onChange: () => void; onSelect: (id: string) => void }) {
@@ -27,9 +27,11 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
   const [k, setK] = useState(0);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+  const [view, setView] = useState<"diff" | "matches">("diff");
   const src = useImageUrl(s);
   useEffect(() => { setK(0); setReason(""); setError(""); }, [s.id]);
   const m = ms[Math.min(k, ms.length - 1)];
+  const mode = view === "diff" && m?.ref.result.difference ? "diff" : "matches";
   const act = async (a: ReviewAction) => {
     try { await review(browserStore(), s.id, a, reason); setError(""); setReason(""); onChange(); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -58,13 +60,19 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
               ))}
             </p>
           )}
-          <div style={{ display: "flex", gap: 28, alignItems: "flex-start" }}>
-            <div style={{ display: "flex", gap: 16 }}>
-              {/* Left = the earlier submission this one matched; right = this (later) submission. Neither is assumed to be the owner. */}
-              <Side s={m.other} label={`#${n(m.other)} · submitted earlier`} side="a" result={m.ref.result} />
-              <Side s={s} label={`#${n(s)} · this submission`} side="b" result={m.ref.result} />
+          <div className="pair-layout">
+            <div>
+              <div className="seg" role="tablist" aria-label="Overlay">
+                <button role="tab" aria-selected={mode === "diff"} className={mode === "diff" ? "on" : ""} disabled={!m.ref.result.difference} onClick={() => setView("diff")} data-testid="view-diff">What&apos;s different</button>
+                <button role="tab" aria-selected={mode === "matches"} className={mode === "matches" ? "on" : ""} onClick={() => setView("matches")} data-testid="view-matches">Matching features</button>
+              </div>
+              <div className="pair-images">
+                {/* Left = the earlier submission this one matched; right = this (later) submission. Neither is assumed to be the owner. */}
+                <Side s={m.other} label={`#${n(m.other)} · submitted earlier`} side="a" result={m.ref.result} mode={mode} />
+                <Side s={s} label={`#${n(s)} · this submission`} side="b" result={m.ref.result} mode={mode} />
+              </div>
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="pair-info">
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <VerdictBadge verdict={m.verdict} otherNumber={n(m.other)} />
                 <span className="muted">vs #{n(m.other)} {m.other.handle}</span>
@@ -72,17 +80,19 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
               <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
                 {verdictExplainer(m.verdict)} Submit order does not tell who took the original screenshot: check both contributors and their proof links.
               </p>
-              <h3 style={{ fontSize: 14, margin: "12px 0 6px" }}>Evidence (measured)</h3>
+              <h3 style={{ fontSize: 14, margin: "12px 0 6px" }}>What&apos;s different</h3>
+              <WhatsDifferent r={m.ref.result} />
+              <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Evidence (measured)</h3>
               <EvidenceList r={m.ref.result} />
               <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Signals</h3>
-              <SignalsTable r={m.ref.result} />
+              <div className="xscroll"><SignalsTable r={m.ref.result} /></div>
             </div>
           </div>
         </>
       ) : (
-        <div style={{ display: "flex", gap: 24 }}>
+        <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {src && <img src={src} alt="" style={{ width: 300, border: "1px solid #e5e7eb", borderRadius: 6 }} />}
+          {src && <img src={src} alt="" style={{ width: 300, maxWidth: "100%", border: "1px solid #e5e7eb", borderRadius: 6 }} />}
           <p className="muted">No match with earlier submissions. Submitted {fmtTime(s.submittedAt)}.</p>
         </div>
       )}
@@ -97,7 +107,7 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
         </p>
       )}
       <div className="card" style={{ marginTop: 20, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required to reject, shown to the contributor)" style={{ flex: 1, minWidth: 280, padding: "9px 12px", font: "inherit", border: "1px solid #d1d5db", borderRadius: 8 }} />
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required to reject, shown to the contributor)" className="reason" style={{ padding: "9px 12px", font: "inherit", border: "1px solid #d1d5db", borderRadius: 8 }} />
         <button className="btn primary" disabled={!acts.includes("approve")} onClick={() => act("approve")}>Approve</button>
         <button className="btn" disabled={!acts.includes("reject")} onClick={() => act("reject")}>Reject</button>
         <button className="btn" disabled={!acts.includes("redo")} onClick={() => act("redo")}>Ask for redo</button>
@@ -240,11 +250,11 @@ export default function Dashboard() {
       <Nav />
       <main className="wrap" data-ready={subs.length ? "true" : "false"}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 24, flexWrap: "wrap", marginBottom: 20 }}>
-          <div style={{ flex: 1, minWidth: 320 }}>
+          <div style={{ flex: "1 1 300px", minWidth: 0 }}>
             <h1 style={{ margin: "0 0 4px", fontSize: 26 }}>{c.name}</h1>
             <p className="muted" style={{ margin: 0 }}>{c.demo ? "Demo campaign · synthetic screenshots, fake submitters · " : ""}Ends {c.endsAt}</p>
           </div>
-          <div style={{ fontSize: 13 }}>
+          <div style={{ fontSize: 13, minWidth: 0, maxWidth: "100%" }}>
             <div className="muted" style={{ marginBottom: 4 }}>Submission link for contributors</div>
             <code className="link">{origin}/c/{c.id}/submit</code> <Link href={`/c/${c.id}/submit`} className="btn" style={{ padding: "5px 12px", marginLeft: 6 }}>Open</Link>
           </div>
@@ -262,8 +272,8 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "330px 1fr", gap: 28, alignItems: "start" }}>
-          <div style={{ maxHeight: "calc(100vh - 220px)", overflow: "auto", border: "1px solid var(--line)", borderRadius: 10 }}>
+        <div className="dash-grid">
+          <div className="queue">
             <table className="q">
               <thead><tr><th>Contributor</th><th>Submitted</th><th>Status</th></tr></thead>
               <tbody>
@@ -278,7 +288,7 @@ export default function Dashboard() {
               </tbody>
             </table>
           </div>
-          <div>{current ? <Detail s={current} all={subs} num={num} onChange={load} onSelect={setSel} /> : <p className="muted">Select a submission.</p>}</div>
+          <div style={{ minWidth: 0 }}>{current ? <Detail s={current} all={subs} num={num} onChange={load} onSelect={setSel} /> : <p className="muted">Select a submission.</p>}</div>
         </div>
       </main>
     </>

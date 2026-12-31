@@ -5,7 +5,7 @@ import { loadImageFromBlob } from "@/engine/browser";
 import { DEFAULT_CONFIG, fingerprint, init, type CompareResult, type Fingerprint } from "@/engine/index";
 import { EvidenceList, VERDICT_COLOR, VerdictBadge, verdictExplainer } from "@/components/verdict";
 import { verdictLabel } from "@/data/logic";
-import { compareWithClock } from "@/lib/ocr";
+import { compareTwoStage } from "@/lib/ocr";
 import { DEFAULT_PAIR_ID, DEMO_PAIRS, type DemoPair, type DemoSubmission } from "./demo-data";
 
 export const REGION_COLORS = ["#e5484d", "#0090ff", "#30a46c", "#f76b15", "#8e4ec6", "#d6409f", "#12a594", "#ffb224"];
@@ -41,7 +41,7 @@ async function comparePair(pair: DemoPair): Promise<CompareResult> {
   const [a, b] = await Promise.all([fingerprintOf(pair.a), fingerprintOf(pair.b)]);
   // Same as the eval: status-bar clock OCR (tesseract.js, tessdata_fast, served from /tesseract) runs lazily,
   // only when the clocks could change the outcome, and applies the clock-mismatch veto.
-  return compareWithClock(a, b, { a: () => imageOf(pair.a), b: () => imageOf(pair.b) });
+  return compareTwoStage(a, b, { a: () => imageOf(pair.a), b: () => imageOf(pair.b) });
 }
 
 export function fmtTime(iso: string) {
@@ -55,25 +55,35 @@ export function fmtTime(iso: string) {
   }) + " UTC";
 }
 
+export const DIFF_COLORS = { "status-bar": "#d6409f", body: "#f76b15" } as const;
+
+/**
+ * A proof with an overlay. mode "matches": matching features and matched areas (first stage). mode "diff": the
+ * Phase 1.5 difference check's differing areas (boxes, status bar in pink, content in orange).
+ */
 export function ImageWithOverlay({
   sub,
   label,
   side,
   result,
   width = 300,
+  mode = "matches",
 }: {
   sub: DemoSubmission;
   label: string;
   side: "a" | "b";
   result: CompareResult | null;
   width?: number;
+  mode?: "matches" | "diff";
 }) {
   const dims = result ? (side === "a" ? result.imageA : result.imageB) : null;
-  const points = result ? result.matches[side] : [];
-  const regions = result ? result.matches.regions : [];
+  const showDiff = mode === "diff" && !!result?.difference;
+  const points = result && !showDiff ? result.matches[side] : [];
+  const regions = result && !showDiff ? result.matches.regions : [];
+  const areas = showDiff ? result!.difference!.areas : [];
   return (
-    <figure style={{ margin: 0, width }}>
-      <figcaption style={{ marginBottom: 8, fontSize: 14, lineHeight: 1.4 }}>
+    <figure className="shot" style={{ margin: 0, width, maxWidth: "100%", minWidth: 0 }}>
+      <figcaption style={{ marginBottom: 8, fontSize: 14, lineHeight: 1.4, overflowWrap: "anywhere" }}>
         <div style={{ fontSize: 12, color: "#6b7280", textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</div>
         <div style={{ fontWeight: 600 }}>
           {sub.name} <span style={{ fontWeight: 400, color: "#4b5563" }}>{sub.handle}</span>
@@ -90,6 +100,14 @@ export function ImageWithOverlay({
             preserveAspectRatio="none"
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "hidden" }}
           >
+            {dims && areas.map((ar, i) => {
+              const bx = ar[side];
+              const c = DIFF_COLORS[ar.part];
+              return (
+                <rect key={`d${i}`} data-testid="diff-area" x={bx.x * dims.width} y={bx.y * dims.height} width={Math.max(bx.w * dims.width, 2)} height={Math.max(bx.h * dims.height, 2)}
+                  fill={c} fillOpacity={0.18} stroke={c} strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+              );
+            })}
             {points.map((p, i) => (
               <circle key={`p${i}`} cx={p.x} cy={p.y} r={3} fill="#facc15" fillOpacity={0.85} />
             ))}

@@ -11,13 +11,13 @@ import { fingerprint, init, type CompareResult, type Fingerprint, type ImageData
 import { unpackFingerprints } from "@/data/fingerprint-pack";
 import { submissionNumbers, verdictLabel } from "@/data/logic";
 import type { Submission } from "@/data/types";
-import { EvidenceList, VerdictBadge, verdictExplainer } from "@/components/verdict";
-import { compareWithClock } from "@/lib/ocr";
+import { EvidenceList, VerdictBadge, WhatsDifferent, verdictExplainer } from "@/components/verdict";
+import { compareTwoStage } from "@/lib/ocr";
 import { NO_EDITS, PRESETS, applyEdits, describeEdits, withPreset, type Edits } from "@/lib/edits";
 import { ImageWithOverlay, SignalsTable } from "../../review/ReviewClient";
 
-/** Originals from the synthetic demo set (different phones and themes). */
-const SAMPLES = ["p00v02", "p01v05", "p02v07", "p03v05", "p04v09", "p08v06"];
+/** Originals from the synthetic demo set: the first proof of each phone model / theme in eval/demoset/labels.json. */
+const SAMPLES = ["d002", "d006", "d003", "d004", "d001", "d017"];
 const RANK = { "likely-copy": 2, "needs-a-look": 1, "not-flagged": 0 } as const;
 
 let demoP: Promise<{ subs: Submission[]; fps: Record<string, Fingerprint> }> | null = null;
@@ -46,9 +46,9 @@ interface Outcome { best: Hit; flagged: Hit[]; ms: number; edits: Edits; source:
 
 function Slider({ label, value, min, max, step = 1, unit = "%", onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
   return (
-    <label style={{ display: "grid", gridTemplateColumns: "150px 1fr 54px", alignItems: "center", gap: 8, fontSize: 13, margin: "6px 0" }}>
+    <label style={{ display: "grid", gridTemplateColumns: "minmax(0, 120px) minmax(0, 1fr) 46px", alignItems: "center", gap: 8, fontSize: 13, margin: "6px 0" }}>
       <span>{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} style={{ width: "100%", minWidth: 0 }} />
       <span style={{ fontVariantNumeric: "tabular-nums", textAlign: "right" }}>{value}{unit}</span>
     </label>
   );
@@ -63,6 +63,7 @@ export default function FoolClient() {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [out, setOut] = useState<Outcome | null>(null);
+  const [view, setView] = useState<"diff" | "matches">("diff");
   const imgEl = useRef<HTMLImageElement | null>(null);
   const urls = useRef<string[]>([]);
   useEffect(() => () => { for (const u of urls.current) URL.revokeObjectURL(u); }, []);
@@ -127,7 +128,7 @@ export default function FoolClient() {
         setBusy(`Comparing with demo proof ${i + 1} of ${others.length}…`);
         const efp = d.fps[s.id];
         if (!efp) continue;
-        const r = await compareWithClock(efp, fp, { a: () => demoImage(s), b: async () => img });
+        const r = await compareTwoStage(efp, fp, { a: () => demoImage(s), b: async () => img });
         hits.push({ sub: s, r });
         if (i % 5 === 4) await new Promise((res) => setTimeout(res, 0)); // keep the page responsive
       }
@@ -161,7 +162,7 @@ export default function FoolClient() {
         })}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(320px, 460px) 1fr", gap: 32, alignItems: "start" }}>
+      <div className="fool-grid">
         <div>
           <h2 style={{ fontSize: 17, margin: "0 0 8px" }}>2. Edit it like a copier would</h2>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
@@ -196,7 +197,7 @@ export default function FoolClient() {
           <p className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
             Runs entirely in your browser: the edited file is fingerprinted and compared with all {subs.length || 100} demo proofs by
             the same engine that checks real submissions (ORB features with opencv.js, perceptual hashes, status-bar clock OCR
-            only when it could change the result). Nothing is uploaded to a server. The demo proofs are synthetic.
+            only when it could change the result, then the difference check on flagged pairs to set the level). Nothing is uploaded to a server. The demo proofs are synthetic.
           </p>
         </div>
         <div>
@@ -204,7 +205,7 @@ export default function FoolClient() {
             <figure style={{ margin: 0 }}>
               <figcaption className="muted" style={{ fontSize: 13, marginBottom: 6 }}>Your edited file: {preview.w}×{preview.h}, {(preview.blob.size / 1024).toFixed(0)} KB</figcaption>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview.url} alt="Edited proof preview" style={{ width: 300, border: "1px solid #d1d5db", borderRadius: 6 }} />
+              <img src={preview.url} alt="Edited proof preview" style={{ width: 300, maxWidth: "100%", border: "1px solid #d1d5db", borderRadius: 6 }} />
             </figure>
           )}
           {out && (
@@ -222,16 +223,28 @@ export default function FoolClient() {
                   : `${verdictExplainer(out.best.r.verdict)}${out.best.sub.id !== out.source.id ? ` The strongest match is #${n(out.best.sub)}; the proof you edited is #${n(out.source)}${out.flagged.some((h) => h.sub.id === out.source.id) ? " (also matched, see below)" : " (not matched)"}.` : ""}`}
                 {" "}Checked in {(out.ms / 1000).toFixed(1)} s.
               </p>
-              <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
+              {out.best.r.difference && (
+                <div className="seg" role="tablist" aria-label="Overlay">
+                  <button className={view === "diff" ? "on" : ""} onClick={() => setView("diff")}>What&apos;s different</button>
+                  <button className={view === "matches" ? "on" : ""} onClick={() => setView("matches")}>Matching features</button>
+                </div>
+              )}
+              <div className="pair-images" style={{ flexWrap: "wrap", alignItems: "flex-start" }}>
                 <ImageWithOverlay sub={{ id: out.best.sub.id, src: out.best.sub.imageSrc!, name: `#${n(out.best.sub)} ${out.best.sub.name}`, handle: out.best.sub.handle, submittedAt: out.best.sub.submittedAt }}
-                  label={v === "not-flagged" ? "Closest demo proof (not a match)" : "Demo proof (submitted earlier)"} side="a" result={out.best.r} width={250} />
+                  label={v === "not-flagged" ? "Closest demo proof (not a match)" : "Demo proof (submitted earlier)"} side="a" result={out.best.r} width={250} mode={view} />
                 <ImageWithOverlay sub={{ id: "upload", src: out.url, name: "Your edited upload", handle: "", submittedAt: new Date().toISOString() }}
-                  label="This submission (later)" side="b" result={out.best.r} width={250} />
+                  label="This submission (later)" side="b" result={out.best.r} width={250} mode={view} />
               </div>
+              {v !== "not-flagged" && (
+                <>
+                  <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>What&apos;s different</h3>
+                  <WhatsDifferent r={out.best.r} />
+                </>
+              )}
               <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Evidence (measured)</h3>
               <EvidenceList r={out.best.r} />
               <h3 style={{ fontSize: 14, margin: "14px 0 6px" }}>Signals</h3>
-              <SignalsTable r={out.best.r} />
+              <div className="xscroll"><SignalsTable r={out.best.r} /></div>
               {out.flagged.length > 1 && (
                 <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>
                   Also matched: {out.flagged.slice(1).map((h) => `#${n(h.sub)} (${verdictLabel(h.r.verdict).toLowerCase()})`).join(", ")}. In a campaign the

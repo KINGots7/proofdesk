@@ -21,8 +21,9 @@ export default function Demo() {
       <main className="narrow" style={{ maxWidth: 760 }}>
         <h1 style={{ marginTop: 0 }}>Try the demo</h1>
         <p className="muted" style={{ lineHeight: 1.5 }}>
-          A demo campaign with 100 synthetic proof screenshots (fake people, fake posts), some of them copies of others.
-          Everything runs in your browser.
+          A demo campaign with 100 synthetic proof screenshots: 90 fake contributors who each posted about a fake launch and
+          screenshotted their own post, and 10 copies of some of those proofs. Every flag in the queue is what the engine
+          produced; nothing was picked or removed. Everything runs in your browser.
         </p>
         <div className="card" style={{ marginBottom: 16 }}>
           <h2 style={{ fontSize: 18, margin: "0 0 6px" }}>1. Review the queue</h2>

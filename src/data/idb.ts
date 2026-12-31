@@ -3,7 +3,8 @@ import type { Store } from "./store";
 import type { Campaign, StoredFingerprint, Submission } from "./types";
 
 const DB = "proofdesk";
-const VERSION = 1;
+/** 2 = Phase 1.5 ("greys" store: 585 px greyscale image per proof). */
+const VERSION = 2;
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((res, rej) => {
@@ -19,10 +20,12 @@ export class IdbStore implements Store {
       const open = indexedDB.open(DB, VERSION);
       open.onupgradeneeded = () => {
         const db = open.result;
-        db.createObjectStore("campaigns", { keyPath: "id" });
-        db.createObjectStore("submissions", { keyPath: "id" }).createIndex("campaignId", "campaignId");
-        db.createObjectStore("fingerprints", { keyPath: "submissionId" });
-        db.createObjectStore("images");
+        const has = (n: string) => db.objectStoreNames.contains(n);
+        if (!has("campaigns")) db.createObjectStore("campaigns", { keyPath: "id" });
+        if (!has("submissions")) db.createObjectStore("submissions", { keyPath: "id" }).createIndex("campaignId", "campaignId");
+        if (!has("fingerprints")) db.createObjectStore("fingerprints", { keyPath: "submissionId" });
+        if (!has("images")) db.createObjectStore("images");
+        if (!has("greys")) db.createObjectStore("greys");
       };
       open.onsuccess = () => res(open.result);
       open.onerror = () => rej(open.error);
@@ -39,10 +42,13 @@ export class IdbStore implements Store {
   async listSubmissions(campaignId: string) {
     return req<Submission[]>((await this.os("submissions")).index("campaignId").getAll(campaignId));
   }
+  async deleteSubmission(id: string) { await req((await this.os("submissions", "readwrite")).delete(id)); }
   async putFingerprint(f: StoredFingerprint) { await req((await this.os("fingerprints", "readwrite")).put(f)); }
   async getFingerprint(id: string) { return req<StoredFingerprint | undefined>((await this.os("fingerprints")).get(id)); }
   async putImage(id: string, blob: Blob) { await req((await this.os("images", "readwrite")).put(blob, id)); }
   async getImage(id: string) { return req<Blob | undefined>((await this.os("images")).get(id)); }
+  async putGrey(id: string, bytes: Uint8Array) { await req((await this.os("greys", "readwrite")).put(bytes, id)); }
+  async getGrey(id: string) { return req<Uint8Array | undefined>((await this.os("greys")).get(id)); }
 }
 
 let store: IdbStore | null = null;

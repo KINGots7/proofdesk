@@ -164,7 +164,7 @@ def ago_text(minutes):
 def render_html(s):
     ios = s["platform"] == "ios"
     dark = s["dark"]
-    p = ALL_POSTS[s["post_idx"]]
+    p = s.get("post") or ALL_POSTS[s["post_idx"]]
     sbh = 54 if ios else 30
     vals = dict(
         FONT='"Inter", "DejaVu Sans", sans-serif' if ios else '"Roboto", "DejaVu Sans", sans-serif',
@@ -210,7 +210,7 @@ def render_html(s):
                       f'<div class="rtext">{ft}</div></div></div>')
     rep = ""
     for k, ri in enumerate(s["replies"]):
-        rname, rhandle, rtext = POST_REPLIES[s["post_idx"]][ri]
+        rname, rhandle, rtext = (s.get("reply_list") or POST_REPLIES[s["post_idx"]])[ri]
         rep += (f'<div class="reply"><span class="av" style="background:{AV_COLORS[(ri + 3) % len(AV_COLORS)]}"></span>'
                 f'<div><div><span class="name" style="font-size:15px">{rname}</span> '
                 f'<span class="handle" style="font-size:14px">@{rhandle} · {ago_text(max(1, s["minutes"] - 1 - 7 * k - ri))}</span></div>'
@@ -548,7 +548,129 @@ def main_samepost(seed=SP_SEED, sp_dir=SP_DIR, sp_posts=SP_POSTS, sp_device=SP_D
     print(f"same-post set: {len(labels)} images {meta['counts']}  total {total / 1e6:.1f} MB")
 
 
+# ---------------- Phase 1.5 demo campaign set ----------------
+# The "Try the demo" campaign: 100 submissions. Composition fixed before generating (docs/eval-results.md, Phase 1.5):
+# 90 honest contributors, each screenshotting THEIR OWN post about the fake launch (own name, own text, own replies, own
+# phone / theme / clock), plus 10 copies of 10 different honest proofs: 4 file edits (copyA), 4 re-renders (copyB) and
+# 2 re-renders with only the status-bar clock edited. Nothing is chosen by how the engine scores it.
+DEMO_SEED = 20261232
+DEMO_DIR = REPO / "eval" / "demoset"
+DEMO_HONEST = 90
+DEMO_COPYA = [[t_crop, t_whatsapp], [t_jpeg], [t_sos], [t_resize, t_telegram]]
+DEMO_COPYB = ["badge", "scroll", "counts", "scale"]
+DEMO_CLOCK_EDITS = 2
+_D_FIRST = ["Ada", "Ben", "Chi", "Dana", "Eli", "Fola", "Gita", "Hugo", "Ivo", "Jae", "Kemi", "Lior", "Mei", "Nia", "Omar",
+            "Pia", "Quinn", "Rui", "Sade", "Tomi", "Uma", "Vik", "Wren", "Xia", "Yusuf", "Zara"]
+_D_OPEN = ["Just tried the Fakechain test vault", "Spent my morning poking at the Fakechain test vault",
+           "Finally got into the Fakechain test vault", "Quick thread on the Fakechain test vault launch",
+           "Day one with the Fakechain test vault", "Hot take on the new Fakechain test vault",
+           "Set up a pretend wallet for the Fakechain test vault", "Tested the Fakechain test vault on my phone"]
+_D_MID = ["deposits took {n} seconds on the demo network", "the fake APY widget says {n}% which is obviously not real",
+          "I moved {n} pretend tokens in and out without issues", "the onboarding has {n} steps and they all make sense",
+          "dark mode looks great, the charts less so", "the sample faucet gave me {n} test coins",
+          "withdrawals were instant on the test chain", "the docs are short but cover the basics",
+          "I found {n} tiny UI bugs and reported them", "the vault dashboard loads fast even on mobile data"]
+_D_END = ["Would try again.", "Not financial advice, it is all fake anyway.", "Curious what they ship next.",
+          "Recommended for testers.", "Feedback sent to the team.", "Screenshots in the replies.", "More notes tomorrow.",
+          "Solid first version.", ""]
+
+
+def make_demo_state(rng, k):
+    """One honest contributor and the screenshot of their own post."""
+    first = _D_FIRST[k % len(_D_FIRST)]
+    handle = f"demo_{first.lower()}{k + 1:02d}"
+    device = rng.choice(["ios", "ios", "android", "android-l"])
+    dev = DEVICES[device]
+    text = f"[DEMO POST] {rng.choice(_D_OPEN)}: {rng.choice(_D_MID).format(n=rng.randint(2, 95))}"
+    if rng.random() < 0.6:
+        text += f", and {rng.choice(_D_MID).format(n=rng.randint(2, 95))}"
+    text += f". {rng.choice(_D_END)}"
+    replies = []
+    for _ in range(REPLIES_PER_POST):
+        num = rng.randint(10, 999)
+        replies.append((f"Sample User {num}", f"sample_user_{num}", f"{rng.choice(_OPEN)} {rng.choice(_BODY)}{rng.choice(_TAIL)}"))
+    minutes = rng.randint(5, 1400)
+    g = 1 + minutes / 240
+    return dict(
+        post_idx=0, viewer_id=f"d{k + 1:03d}", username=handle, vcolor=rng.choice(AV_COLORS),
+        post=dict(name=f"Demo {first}", handle=handle, media=rng.random() < 0.45, text=text), reply_list=replies,
+        device=device, platform=dev["platform"], vw=dev["vw"], vh=dev["vh"], dsf=DSF,
+        dark=rng.random() < 0.55, carrier=rng.choice(CARRIERS), battery_pct_shown=rng.random() < 0.5,
+        clock=f"{rng.randint(1, 12)}:{rng.randint(0, 59):02d}", battery=rng.randint(5, 100), signal=rng.randint(1, 4), wifi=rng.randint(1, 3),
+        noti=rng.sample(NOTI_COLORS, rng.randint(0, 3)) if dev["platform"] == "android" else [],
+        badge=rng.choice([0, 0, 1, 2, 3, 5]), scroll=rng.randint(0, 220),
+        filler=rng.randrange(len(FILLERS)), filler_ago=f"{rng.randint(1, 23)}h",
+        replies=rng.sample(range(REPLIES_PER_POST), 4), minutes=minutes, avcolor=rng.choice(AV_COLORS),
+        post_time=f"{rng.randint(1, 12)}:{rng.randint(0, 59):02d} {rng.choice(['AM', 'PM'])}",
+        date=rng.choice(["Dec 14, 2026", "Dec 15, 2026", "Dec 16, 2026"]),
+        media_colors=rng.sample(["#1d3b8b", "#6b21a8", "#0f766e", "#b45309", "#be123c", "#1e40af", "#065f46"], 2),
+        media_h=rng.choice([180, 210, 240, 280]),
+        views=int(rng.randint(100, 9000) * g), likes=int(rng.randint(1, 300) * g), reposts=int(rng.randint(0, 60) * g),
+        quotes=int(rng.randint(0, 15) * g), bookmarks=int(rng.randint(0, 30) * g),
+    )
+
+
+def main_demo():
+    rng = random.Random(DEMO_SEED)
+    img_dir = DEMO_DIR / "images"
+    if img_dir.exists():
+        shutil.rmtree(img_dir)
+    img_dir.mkdir(parents=True)
+    labels, states, originals = [], {}, {}
+
+    def label(id_, kind, s, source, transform, im):
+        labels.append(dict(id=id_, file=f"images/{id_}.jpg", kind=kind, post=f"own-{s['viewer_id']}", viewer=s["viewer_id"],
+                           name=s["post"]["name"], handle=s["username"], source=source, transform=transform, device=s["device"],
+                           theme="dark" if s["dark"] else "light", clock=s["clock"], scroll=s["scroll"], dsf=s["dsf"], size=list(im.size)))
+
+    with sync_playwright() as pw:
+        R = Renderer(pw)
+        for k in range(DEMO_HONEST):
+            s = make_demo_state(rng, k)
+            oid = s["viewer_id"]
+            im = R.shot(s)
+            save_jpeg(im, img_dir / f"{oid}.jpg")
+            originals[oid] = Image.open(img_dir / f"{oid}.jpg").convert("RGB")
+            states[oid] = s
+            label(oid, "original", s, None, None, im)
+        picks = rng.sample(list(originals), len(DEMO_COPYA) + len(DEMO_COPYB) + DEMO_CLOCK_EDITS)
+        for k, oid in enumerate(picks[:len(DEMO_COPYA)]):
+            im, parts = originals[oid], []
+            for fn in DEMO_COPYA[k]:
+                im, d = fn(im, rng)
+                parts.append(d)
+            save_jpeg(im, img_dir / f"{oid}_a.jpg")
+            label(f"{oid}_a", "copyA", states[oid], oid, "+".join(parts), im)
+        for k, oid in enumerate(picks[len(DEMO_COPYA):len(DEMO_COPYA) + len(DEMO_COPYB)]):
+            v, desc = copyb_state(states[oid], DEMO_COPYB[k], rng)
+            im = R.shot(v)
+            save_jpeg(im, img_dir / f"{oid}_b.jpg")
+            label(f"{oid}_b", "copyB", v, oid, f"re-render: {desc}", im)
+        for oid in picks[len(DEMO_COPYA) + len(DEMO_COPYB):]:
+            s = states[oid]
+            h, m = map(int, s["clock"].split(":"))
+            t = (h % 12) * 60 + m + rng.randint(25, 300)
+            v = dict(s, clock=f"{(t // 60 - 1) % 12 + 1}:{t % 60:02d}")
+            im = R.shot(v)
+            save_jpeg(im, img_dir / f"{oid}_c.jpg")
+            label(f"{oid}_c", "copyB", v, oid, f"re-render: clock edited {s['clock']}->{v['clock']}", im)
+        R.close()
+    meta = dict(
+        description="ProofDesk demo campaign set (Phase 1.5): 90 fake contributors each screenshotting their own fake post, plus 10 "
+                    "copies. Generated by eval/generator/generate.py --demo. Used only for the 'Try the demo' campaign.",
+        seed=DEMO_SEED, jpegQuality=JPEG_Q,
+        counts={k: sum(1 for l in labels if l["kind"] == k) for k in ("original", "copyA", "copyB")},
+        images=labels,
+    )
+    (DEMO_DIR / "labels.json").write_text(json.dumps(meta, indent=1) + "\n")
+    total = sum(f.stat().st_size for f in img_dir.glob("*.jpg"))
+    print(f"demo set: {len(labels)} images {meta['counts']}  total {total / 1e6:.1f} MB")
+
+
 if __name__ == "__main__":
+    if "--demo" in sys.argv:
+        main_demo()
+        sys.exit(0)
     if "--samepost2" in sys.argv:
         main_samepost(SP2_SEED, SP2_DIR, SP2_POSTS, SP2_DEVICE, "Phase 1.5 fresh same-post test set")
     elif "--samepost" in sys.argv:
