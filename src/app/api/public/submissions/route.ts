@@ -10,7 +10,7 @@
 import { adminClient } from "@/server/backend";
 import { clientIp, hashIp, isLimitError, limitResponse, STALE_UPLOAD_MS } from "@/server/limits";
 import { deleteObject, presignPut } from "@/server/s3";
-import { imageKey, normaliseHandleForServer, validateUploadRequest } from "@/server/validate";
+import { campaignHasEnded, imageKey, normaliseHandleForServer, validateUploadRequest } from "@/server/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   const { data: c, error: ce } = await admin.from("campaigns").select("id, ends_at").eq("id", u.campaignId).maybeSingle();
   if (ce) return Response.json({ error: "Could not load the campaign" }, { status: 502 });
   if (!c) return Response.json({ error: "Campaign not found" }, { status: 404 });
-  if (new Date(`${c.ends_at}T23:59:59Z`).getTime() < Date.now()) return Response.json({ error: "This campaign has ended" }, { status: 410 });
+  if (campaignHasEnded(c.ends_at)) return Response.json({ error: "This campaign has ended" }, { status: 410 });
   const { data: s, error: se } = await admin
     .from("submissions")
     .insert({ campaign_id: u.campaignId, name: u.name || u.handle, handle: normaliseHandleForServer(u.handle), proof_url: u.proofUrl, image_type: u.contentType, image_size: u.size, status: "uploading" })

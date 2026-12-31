@@ -9,7 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Nav from "@/components/Nav";
 import { STATUS_LABEL, useImageUrl } from "@/components/hooks";
 import type { Store } from "@/data/store";
-import { QUEUE_FILTERS, checkStoredSubmission, isChecked, recheckSubmission, uncheckedInOrder, allowedActions, inQueueFilter, laterMatches, ownMatches, review, submissionNumbers, sortByStrongestMatch, submissionVerdict, submitProof, verdictWord, type QueueFilter, type ReviewAction } from "@/data/logic";
+import { QUEUE_FILTERS, checkStoredSubmission, isChecked, recheckSubmission, uncheckedInOrder, allowedActions, inQueueFilter, laterMatches, ownMatches, review, submissionNumbers, sortByStrongestMatch, submissionVerdict, submitProof, verdictWord, sameHandleFlagMatch, sameHandleLabel, type QueueFilter, type ReviewAction } from "@/data/logic";
 import type { Campaign, Submission } from "@/data/types";
 import { csvFileName, parseMappingCsv, planBatch, submissionsCsv, type BatchPlanItem } from "@/data/csv";
 import { engineChecker, ensureDemo } from "@/lib/check";
@@ -21,6 +21,13 @@ const FILTER_LABEL: Record<QueueFilter, string> = {
   all: "All", "likely-copy": "Likely copy", "needs-a-look": "Needs a look", pending: "Pending", approved: "Approved", rejected: "Rejected", "redo-requested": "Redo requested",
   "same-post": "Same post, different screenshot",
 };
+/** Redo fix: "Same handle as #N" when the proof is flagged against an earlier proof from the same handle (e.g. a new proof after a redo request). */
+function SameHandle({ s, all, num, small }: { s: Submission; all: Submission[]; num: Map<string, number>; small?: boolean }) {
+  const m = sameHandleFlagMatch(s, all);
+  if (!m) return null;
+  return <span className="pill" data-testid="same-handle" title="An earlier proof from the same X handle was flagged as a possible copy of this one: often the contributor's own earlier proof (for example before a redo request)." style={{ background: "#e0f2fe", color: "#075985", ...(small ? { fontSize: 11, marginLeft: 4 } : {}) }}>{sameHandleLabel(num.get(m.other.id))}</span>;
+}
+
 /** Phase 1.6: submissions whose strongest match is "Same post, different screenshot" (not flagged, never hidden). */
 const isSamePost = (s: Submission) => submissionVerdict(s) === "same-post";
 
@@ -69,6 +76,7 @@ function Detail({ s, all, num, onChange, onSelect }: { s: Submission; all: Submi
         {s.status === "flagged" && m ? <VerdictBadge verdict={m.verdict} otherNumber={n(m.other)} /> : <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>}
         {!isChecked(s) && <span className="pill" data-testid="not-checked" style={{ background: "#f1f5f9", color: "#475569" }}>Not checked yet</span>}
         {s.status !== "flagged" && m && <VerdictBadge verdict={m.verdict} otherNumber={n(m.other)} small />}
+        <SameHandle s={s} all={all} num={num} />
         <a href={s.proofUrl} style={{ fontSize: 13 }} target="_blank" rel="noreferrer">proof link</a>
         {s.redoCount > 0 && <span className="muted" style={{ fontSize: 13 }}>redo used</span>}
       </div>
@@ -152,7 +160,7 @@ function QueueStatus({ s, all, num }: { s: Submission; all: Submission[]; num: M
   if (s.status === "pending" && !isChecked(s)) return <span className="pill" data-testid="not-checked" style={{ background: "#f1f5f9", color: "#475569" }}>Not checked yet</span>;
   if (s.status !== "flagged") return <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>;
   const top = ownMatches(s, all)[0];
-  return top ? <VerdictBadge verdict={top.verdict} otherNumber={num.get(top.other.id)} small /> : <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>;
+  return top ? <><VerdictBadge verdict={top.verdict} otherNumber={num.get(top.other.id)} small /><SameHandle s={s} all={all} num={num} small /></> : <span className={`pill st-${s.status}`}>{STATUS_LABEL[s.status]}</span>;
 }
 
 function downloadCsv(c: Campaign, subs: Submission[]) {

@@ -290,3 +290,30 @@ export function inQueueFilter(s: Submission, f: QueueFilter): boolean {
   if (f === "same-post") return submissionVerdict(s) === "same-post";
   return s.status === f;
 }
+
+/**
+ * Redo fix (cloud campaigns): what a contributor's status page offers. On real campaigns a redo arrives as a NEW
+ * submission through the campaign link, so a "Redo requested" proof gets a "Submit a new proof" link while the
+ * campaign is open ("submit-new"), or a note that the campaign has ended ("ended"). Any other status: nothing.
+ */
+export function cloudRedoOffer(status: string, campaignEnded: boolean): "submit-new" | "ended" | null {
+  if (status !== "redo-requested") return null;
+  return campaignEnded ? "ended" : "submit-new";
+}
+
+/** Handles compared the way they are stored ("@name"), ignoring case: X handles are case-insensitive. */
+export const sameHandle = (a: string, b: string) => {
+  const x = normaliseHandle(a).toLowerCase();
+  return !!x && x === normaliseHandle(b).toLowerCase();
+};
+
+/**
+ * Redo fix: the strongest FLAG match (Likely copy / Needs a look) of `s` against an earlier proof from the same handle,
+ * e.g. a contributor's new proof after a redo request flagged against their own first proof. The reviewer sees
+ * "Same handle as #N". "Same post" matches are not flags and are ignored.
+ */
+export function sameHandleFlagMatch(s: Submission, all: Submission[]): MatchView | undefined {
+  return ownMatches(s, all).find((m) => isFlagVerdict(m.verdict) && sameHandle(m.other.handle, s.handle));
+}
+
+export const sameHandleLabel = (otherNumber?: number) => (otherNumber ? `Same handle as #${otherNumber}` : "Same handle");

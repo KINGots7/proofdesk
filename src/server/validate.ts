@@ -74,3 +74,11 @@ export function normaliseHandleForServer(h: string): string {
   const t = h.trim().replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, "").replace(/^@/, "");
   return t ? `@${t}` : "";
 }
+
+/**
+ * A campaign has ended once its end date (UTC) is over: it accepts proofs until 23:59:59 UTC on `ends_at`. Shared by
+ * the upload route (410 after the end) and the contributor's status page (redo fix: no "Submit a new proof" after it).
+ */
+export function campaignHasEnded(endsAt: string, now = Date.now()): boolean {
+  return new Date(`${endsAt}T23:59:59Z`).getTime() < now;
+}
