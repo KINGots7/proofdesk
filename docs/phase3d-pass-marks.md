@@ -54,3 +54,10 @@ without changing thresholds, with results before and after reported.
 
 The gated set is synthetic, from the same renderer as samepost4; 10 top crops give a coarse catch rate (7 of 10 is the
 mark, not a precise rate). Two separate screenshots of the same post by one person can pass as different proofs.
+
+## Result (added after the run)
+
+- Pre-registration commit **0c4ad34**, pushed before `eval/samepost5/` was generated and evaluated once.
+- **P3D-1: met.** +0.00 points honest people flagged at N = 100 on every set / split / level; demo 11 -> 11 of 90.
+- **P3D-2: met.** samepost5 delivered, top crops 9 of 10 caught at 40 (7 of 10 at 150).
+- `rescueMinInliers` stays **40**. No more tuning. Full table: `docs/eval-results.md`, "Phase 3D".

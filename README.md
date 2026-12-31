@@ -124,6 +124,16 @@ Demo: `/demo` -> "Try to fool it" lets you crop, resize, recompress, frame or cl
 
 Screenshots: [docs/phase1-likely-copy.png](docs/phase1-likely-copy.png), [docs/phase1-needs-a-look.png](docs/phase1-needs-a-look.png) (a clock-edited copy), [docs/phase1-try-to-fool-it.png](docs/phase1-try-to-fool-it.png).
 
+## Limits
+
+- Two separate screenshots of the same post by one person can pass as different proofs.
+- Campaigns where everyone screenshots one post: most honest people get "Needs a look" (about 96-99% at N = 100 on the
+  synthetic same-post sets), because honest screenshots of the same post look alike. Never "Likely copy" by itself.
+- Heavy crops can get through, especially crops from the top around a large blurry image (see
+  [docs/eval-results.md](docs/eval-results.md), Phase 3C / 3D).
+- The test sets are synthetic (one renderer) plus a small private real set; rates are estimates, not guarantees.
+- The difference check needs the status bar for "Likely copy": a crop that removes it is at most "Needs a look".
+
 ## Deploy (AWS Amplify Gen 3)
 
 A Next.js app with, since Phase 2, an Amplify Gen 3 backend (Postgres, sign-in) and an S3 integration on `preview`. `amplify.jsonc` was written by `aws amplifygen3 create --name proofdesk --region eu-north-1`, which detects Next.js (build `npx @aws-amplifygen3/adapter-nextjs`, output `.amplify`), and `aws amplifygen3 deploy` (default environment `preview`) builds it on the service. Preview: https://preview-h4xl--proofdesk.amplify.app The adapter runs `npm run build`, whose `prebuild` copies the tesseract.js worker into `public/tesseract`. `eval/private/` and `eval/out/` are git-ignored, so a deploy never uploads them.

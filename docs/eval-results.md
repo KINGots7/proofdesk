@@ -673,3 +673,72 @@ As first recorded (kept for the record):
 the stored fingerprints). Difference check: aligned, 90 of 577 body tiles differ (15.6%; the rule needs <= 1%). The
 interface is pixel-identical; the large image region and one band above it differ. Details:
 `docs/phase3c-pass-marks.md`, "Pre-registration record".
+
+## Phase 3D: final engine change, rescueMinInliers 150 -> 40 (2026-12-31)
+
+Pre-registration: commit **0c4ad34** (rule change 150 -> 40 only, pass marks, new gated set `samepost5`, seed 20261235,
+posts 25-29), pushed before the set was generated and before any test ran. See `docs/phase3d-pass-marks.md`.
+
+| Pass mark | Result |
+|---|---|
+| P3D-1: at most 2 points more honest people flagged at N = 100, on every set | **met**: +0.00 points on every set / split / level (synthetic, real, samepost, samepost2, samepost3, samepost4, samepost5; four levels each); demo honest proofs 11 -> 11 of 90 |
+| P3D-2: top crops of 10-30%, at least 7 of 10 caught, uncompressed (samepost5, delivered) | **met**: top crops **9 of 10** at 40 (7 of 10 at 150) |
+
+Decision: both marks hold, so **rescueMinInliers stays 40**. No other threshold changed.
+
+| Set | Level | honest pairs flagged before -> after | honest people flagged at N=100, before | after | delta (points) | P3D-1 (<= 2) | N=500 before -> after | copies caught (pairs) before -> after |
+|---|---|---|---|---|---|---|---|---|
+| synthetic tuning | delivered | 5 -> 5 of 190 | 64.69% | 64.69% | +0.00 | met | 92.4% -> 92.4% | 31 -> 32 of 32 |
+| synthetic tuning | whatsapp | 5 -> 5 of 190 | 64.68% | 64.68% | +0.00 | met | 92.4% -> 92.4% | 31 -> 32 of 32 |
+| synthetic tuning | telegram | 8 -> 8 of 190 | 76.64% | 76.64% | +0.00 | met | 95.3% -> 95.3% | 32 -> 32 of 32 |
+| synthetic tuning | double | 10 -> 10 of 190 | 81.06% | 81.06% | +0.00 | met | 96.2% -> 96.2% | 32 -> 32 of 32 |
+| synthetic heldout | delivered | 8 -> 8 of 190 | 76.52% | 76.52% | +0.00 | met | 95.2% -> 95.2% | 28 -> 28 of 28 |
+| synthetic heldout | whatsapp | 4 -> 4 of 190 | 58.13% | 58.13% | +0.00 | met | 90.5% -> 90.5% | 28 -> 28 of 28 |
+| synthetic heldout | telegram | 5 -> 5 of 190 | 64.63% | 64.63% | +0.00 | met | 92.4% -> 92.4% | 28 -> 28 of 28 |
+| synthetic heldout | double | 5 -> 5 of 190 | 64.67% | 64.67% | +0.00 | met | 92.4% -> 92.4% | 28 -> 28 of 28 |
+| real tuning | delivered | 0 -> 0 of 28 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 11 -> 11 of 11 |
+| real tuning | whatsapp | 0 -> 0 of 28 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 11 -> 11 of 11 |
+| real tuning | telegram | 0 -> 0 of 28 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 11 -> 11 of 11 |
+| real tuning | double | 0 -> 0 of 28 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 11 -> 11 of 11 |
+| real heldout | delivered | 0 -> 0 of 21 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 9 -> 9 of 9 |
+| real heldout | whatsapp | 0 -> 0 of 21 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 9 -> 9 of 9 |
+| real heldout | telegram | 0 -> 0 of 21 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 9 -> 9 of 9 |
+| real heldout | double | 0 -> 0 of 21 | 0.00% | 0.00% | +0.00 | met | 0.0% -> 0.0% | 9 -> 9 of 9 |
+| samepost | delivered | 2288 -> 2288 of 3900 | 98.29% | 98.29% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost | whatsapp | 2283 -> 2283 of 3900 | 98.29% | 98.29% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost | telegram | 2291 -> 2291 of 3900 | 98.30% | 98.30% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost | double | 2292 -> 2292 of 3900 | 98.30% | 98.30% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost2 | delivered | 2353 -> 2353 of 3900 | 98.35% | 98.35% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost2 | whatsapp | 2336 -> 2336 of 3900 | 98.33% | 98.33% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost2 | telegram | 2390 -> 2390 of 3900 | 98.37% | 98.37% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost2 | double | 2403 -> 2403 of 3900 | 98.37% | 98.37% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost3 | delivered | 2735 -> 2735 of 3900 | 98.57% | 98.57% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost3 | whatsapp | 2719 -> 2719 of 3900 | 98.57% | 98.57% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost3 | telegram | 2745 -> 2745 of 3900 | 98.60% | 98.60% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost3 | double | 2746 -> 2746 of 3900 | 98.57% | 98.57% | +0.00 | met | 99.7% -> 99.7% | 50 -> 50 of 50 |
+| samepost4 | delivered | 532 -> 532 of 2175 | 95.89% | 95.89% | +0.00 | met | 99.2% -> 99.2% | 36 -> 38 of 40 |
+| samepost4 | whatsapp | 544 -> 544 of 2175 | 95.99% | 95.99% | +0.00 | met | 99.2% -> 99.2% | 35 -> 36 of 40 |
+| samepost4 | telegram | 548 -> 548 of 2175 | 96.01% | 96.01% | +0.00 | met | 99.2% -> 99.2% | 32 -> 36 of 40 |
+| samepost4 | double | 562 -> 562 of 2175 | 96.15% | 96.15% | +0.00 | met | 99.2% -> 99.2% | 32 -> 36 of 40 |
+| samepost5 | delivered | 538 -> 538 of 2175 | 95.97% | 95.97% | +0.00 | met | 99.2% -> 99.2% | 36 -> 39 of 40 |
+| samepost5 | whatsapp | 546 -> 546 of 2175 | 96.01% | 96.01% | +0.00 | met | 99.2% -> 99.2% | 34 -> 38 of 40 |
+| samepost5 | telegram | 542 -> 542 of 2175 | 95.97% | 95.97% | +0.00 | met | 99.2% -> 99.2% | 35 -> 38 of 40 |
+| samepost5 | double | 545 -> 545 of 2175 | 96.00% | 96.00% | +0.00 | met | 99.2% -> 99.2% | 34 -> 38 of 40 |
+
+P3D-1 over all rows above: **met**
+
+Crops caught against their own original (Likely copy or Needs a look), 150 -> 40:
+
+| Set | Level | top | bottom | both | re-render |
+|---|---|---|---|---|---|
+| samepost5 | delivered | 7 -> 9 of 10 | 10 -> 10 of 10 | 9 -> 10 of 10 | 10 -> 10 of 10 |
+| samepost5 | whatsapp | 6 -> 8 of 10 | 10 -> 10 of 10 | 8 -> 10 of 10 | 10 -> 10 of 10 |
+| samepost5 | telegram | 7 -> 8 of 10 | 10 -> 10 of 10 | 8 -> 10 of 10 | 10 -> 10 of 10 |
+| samepost5 | double | 6 -> 8 of 10 | 10 -> 10 of 10 | 8 -> 10 of 10 | 10 -> 10 of 10 |
+| samepost4 | delivered | 6 -> 8 of 10 | 10 -> 10 of 10 | 10 -> 10 of 10 | 10 -> 10 of 10 |
+| samepost4 | whatsapp | 5 -> 6 of 10 | 10 -> 10 of 10 | 10 -> 10 of 10 | 10 -> 10 of 10 |
+| samepost4 | telegram | 5 -> 6 of 10 | 9 -> 10 of 10 | 8 -> 10 of 10 | 10 -> 10 of 10 |
+| samepost4 | double | 5 -> 6 of 10 | 9 -> 10 of 10 | 8 -> 10 of 10 | 10 -> 10 of 10 |
+
+Copies caught (pairs), samepost5: 36 -> 39 of 40 (delivered), 34 -> 38 (whatsapp), 35 -> 38 (telegram), 34 -> 38 (double).
+Note: samepost4 double newly rescues one honest original-vs-original pair; the per-person change at N = 100 is still +0.00.
