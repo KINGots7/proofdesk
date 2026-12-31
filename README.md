@@ -66,7 +66,7 @@ Screenshots: [docs/phase1-likely-copy.png](docs/phase1-likely-copy.png), [docs/p
 
 ## Deploy (AWS Amplify Gen 3)
 
-A standard Next.js app with no backend: no `amplify.jsonc` is committed because none is needed; `aws amplifygen3 create` detects Next.js and writes one (build `npx @aws-amplifygen3/adapter-nextjs`, output `.amplify`), and `aws amplifygen3 deploy` builds it on the service. The adapter runs `npm run build`, whose `prebuild` copies the tesseract.js worker into `public/tesseract`. `eval/private/` and `eval/out/` are git-ignored, so a deploy never uploads them.
+A standard Next.js app with no backend. `amplify.jsonc` was written by `aws amplifygen3 create --name proofdesk --region eu-north-1`, which detects Next.js (build `npx @aws-amplifygen3/adapter-nextjs`, output `.amplify`), and `aws amplifygen3 deploy` (default environment `preview`) builds it on the service. Preview: https://preview-h4xl--proofdesk.amplify.app The adapter runs `npm run build`, whose `prebuild` copies the tesseract.js worker into `public/tesseract`. `eval/private/` and `eval/out/` are git-ignored, so a deploy never uploads them.
 
 ## License
 
