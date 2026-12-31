@@ -4,6 +4,13 @@ Mohammed approved the production deploy after the preview changes and checks bel
 permissions `scoped`, email verification off, no Bedrock. The Amplify plan isn't shown by the CLI. Mohammed checks
 the usage page (Basic plan, no Pro, overages off) himself.
 
+## Free-tier proof
+
+Mohammed's Amplify usage page, 2026-12-31: plan **Basic**, **Overages** switched off, every metric far under the
+Basic allowance (Active CPU 3%, everything else 0%). No account ID on the screenshot.
+
+![Amplify usage page: Basic plan, overages off](amplify-basic-plan.png)
+
 ## Before production, on preview
 
 1. **Upload limit 10 -> 60 starts per hashed address per hour**: new migration
@@ -51,7 +58,7 @@ the usage page (Basic plan, no Pro, overages off) himself.
 
 ## Not checked
 
-- The Amplify plan (Basic, no overages): not shown by the CLI. Mohammed checks the usage page.
+- The Amplify plan (Basic, no overages): not shown by the CLI; Mohammed's usage page screenshot is the proof (see Free-tier proof).
 - Phone upload and flow steps 3-6 on production.
 - No production upload, 429 or service_role tests (preview only, as planned).
 - The production sign-up was done through the SDK, not by clicking through `/signin` in a browser.

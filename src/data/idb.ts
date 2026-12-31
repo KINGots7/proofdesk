@@ -14,9 +14,10 @@ function req<T>(r: IDBRequest<T>): Promise<T> {
 }
 
 export class IdbStore implements Store {
-  private db: Promise<IDBDatabase>;
-  constructor() {
-    this.db = new Promise((res, rej) => {
+  /** Opened on first use, never in the constructor: pages that import this module are also rendered on the server, where indexedDB does not exist. */
+  private opened: Promise<IDBDatabase> | null = null;
+  private get db(): Promise<IDBDatabase> {
+    return (this.opened ??= new Promise((res, rej) => {
       const open = indexedDB.open(DB, VERSION);
       open.onupgradeneeded = () => {
         const db = open.result;
@@ -29,7 +30,7 @@ export class IdbStore implements Store {
       };
       open.onsuccess = () => res(open.result);
       open.onerror = () => rej(open.error);
-    });
+    }));
   }
   private async os(name: string, mode: IDBTransactionMode = "readonly") {
     return (await this.db).transaction(name, mode).objectStore(name);

@@ -1,5 +1,6 @@
 # Phase 3A: daily health check of the ProofDesk preview. Calls the public /api/health URL (one small database read)
 # and fails loudly (red run, error annotation, GitHub's failed-workflow email) when it is not 200 {"ok":true}.
+# Also checks that the pages /, /demo, /c/demo and /demo/fool answer 200 on a direct open (the /c/demo 502 of 2026-12-31).
 # No secrets: the URL is public. Override it with the non-secret repository variable HEALTH_URL.
 name: health
 on:
@@ -25,3 +26,20 @@ jobs:
           done
           echo "::error title=ProofDesk health check failed::$HEALTH_URL answered HTTP $code after 3 attempts"
           exit 1
+      - name: Open pages directly (/, /demo, /c/demo, /demo/fool)
+        if: always()
+        run: |
+          base="${HEALTH_URL%/api/health}"
+          failed=0
+          for path in / /demo /c/demo /demo/fool; do
+            code=000
+            for i in 1 2 3; do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$base$path") || true
+              code=${code:-000}
+              [ "$code" = 200 ] && break
+              sleep 10
+            done
+            echo "$path: HTTP $code"
+            if [ "$code" != 200 ]; then echo "::error title=ProofDesk page failed::$base$path answered HTTP $code"; failed=1; fi
+          done
+          exit $failed
