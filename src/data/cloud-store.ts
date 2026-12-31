@@ -8,6 +8,10 @@ import type { Store } from "./store";
 import type { Campaign, StoredFingerprint, Submission, SubmissionStatus } from "./types";
 import type { Fingerprint } from "@/engine/types";
 import { accessToken, backend } from "@/lib/backend";
+import { GET_URL_REFRESH_MS } from "@/server/validate";
+
+/** A reviewer's GET link is reused only while younger than GET_URL_REFRESH_MS (links expire after 300 s). */
+export const isFreshLink = (l: { at: number } | undefined, now: number) => !!l && now - l.at < GET_URL_REFRESH_MS;
 
 interface CampaignRow { id: string; name: string; rules: string; ends_at: string; created_at: string }
 interface SubmissionRow {
@@ -30,7 +34,8 @@ function fail(what: string, e: { code?: string; message?: string } | null): neve
 export class CloudStore implements Store {
   private images = new Map<string, Promise<Blob | undefined>>();
   private greys = new Map<string, Uint8Array>();
-  private urls = new Map<string, string>();
+  private urls = new Map<string, { url: string; at: number }>();
+  constructor(private fetchFn: typeof fetch = (...a) => fetch(...a), private now: () => number = Date.now) {}
   private fps = new Map<string, Fingerprint>();
 
   async putCampaign(c: Campaign) {
@@ -40,6 +45,7 @@ export class CloudStore implements Store {
   /** New campaign owned by the signed-in reviewer (owner_id is set by the database). */
   async createCampaign(input: { name: string; rules: string; endsAt: string }): Promise<Campaign> {
     const { data, error } = await backend().from("campaigns").insert({ name: input.name, rules: input.rules, ends_at: input.endsAt }).select("id, name, rules, ends_at, created_at").single();
+    if (error && (error.code === "PT429" || (error as { status?: number }).status === 429)) throw new Error(error.message || "You have reached the campaign limit (20).");
     if (error || !data) fail("Could not create the campaign", error);
     return toCampaign(data as CampaignRow);
   }
@@ -91,27 +97,37 @@ export class CloudStore implements Store {
   async putImage(): Promise<void> {
     throw new Error("Contributors upload their screenshot through the campaign's submission link");
   }
-  /** Short-lived GET links for many proofs at once (only the ones this reviewer may see). */
+  /**
+   * Short-lived GET links for many proofs at once (only the ones this reviewer may see). Links last 300 s; a link
+   * older than GET_URL_REFRESH_MS (240 s) is fetched again before use, so a link is never used after it expired.
+   */
   async imageUrls(ids: string[]): Promise<Record<string, string>> {
-    const need = ids.filter((id) => !this.urls.has(id));
+    const now = this.now();
+    const need = ids.filter((id) => !isFreshLink(this.urls.get(id), now));
     for (let i = 0; i < need.length; i += 100) {
       const jwt = await accessToken();
       if (!jwt) throw new Error("Sign in first");
-      const r = await fetch("/api/reviewer/images", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${jwt}` }, body: JSON.stringify({ ids: need.slice(i, i + 100) }) });
+      const r = await this.fetchFn("/api/reviewer/images", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${jwt}` }, body: JSON.stringify({ ids: need.slice(i, i + 100) }) });
       if (!r.ok) throw new Error(`Could not get image links (${r.status})`);
-      for (const [id, url] of Object.entries(((await r.json()) as { urls: Record<string, string> }).urls)) this.urls.set(id, url);
+      const at = this.now();
+      for (const [id, url] of Object.entries(((await r.json()) as { urls: Record<string, string> }).urls)) this.urls.set(id, { url, at });
     }
-    return Object.fromEntries(ids.filter((id) => this.urls.has(id)).map((id) => [id, this.urls.get(id)!]));
+    return Object.fromEntries(ids.filter((id) => this.urls.has(id)).map((id) => [id, this.urls.get(id)!.url]));
   }
+  /** Download a proof; if the download fails, get a new link and try once more. */
   getImage(id: string): Promise<Blob | undefined> {
     let p = this.images.get(id);
     if (!p) {
       p = (async () => {
-        const url = (await this.imageUrls([id]))[id];
-        if (!url) return undefined;
-        const r = await fetch(url);
-        if (!r.ok) { this.urls.delete(id); throw new Error(`Could not download the proof image (${r.status})`); }
-        return r.blob();
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const url = (await this.imageUrls([id]))[id];
+          if (!url) return undefined;
+          const r = await this.fetchFn(url).catch(() => null);
+          if (r?.ok) return r.blob();
+          this.urls.delete(id);
+          if (attempt === 1) throw new Error(`Could not download the proof image (${r ? r.status : "network error"})`);
+        }
+        return undefined;
       })();
       p.catch(() => this.images.delete(id));
       this.images.set(id, p);

@@ -13,10 +13,13 @@ export default function Home() {
         </p>
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
           <Link href="/demo" className="btn primary big">Try the demo</Link>
-          <Link href="/new" className="btn big">Create a campaign</Link>
+          <Link href="/cloud" className="btn big">Create a campaign</Link>
         </div>
         <p className="muted" style={{ marginTop: 28, fontSize: 14 }}>
-          No sign-up. The duplicate check runs in your browser (OpenCV in WebAssembly plus perceptual hashes); data stays in this browser for now.
+          Creating a campaign needs a free reviewer account (email and password); contributors submit through your
+          campaign link with no account. Screenshots are stored privately and the duplicate check runs in the reviewer&apos;s
+          browser (OpenCV in WebAssembly plus perceptual hashes). The demo needs no sign-up. Works best when each
+          contributor submits their own post; when everyone screenshots the same post, expect more manual review.
         </p>
       </main>
     </>

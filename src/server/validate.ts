@@ -9,6 +9,11 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 /** Lifetime of presigned PUT (upload) and GET (reviewer view) links, in seconds. */
 export const PUT_URL_SECONDS = 120;
 export const GET_URL_SECONDS = 300;
+/** The browser refreshes GET links this long after receiving them, well before they expire (Phase 3A). */
+export const GET_URL_REFRESH_MS = 240_000;
+
+/** Headers the browser must send with the presigned PUT (all are signed). */
+export const putHeaders = (contentType: string): Record<string, string> => ({ "Content-Type": contentType, "If-None-Match": "*" });
 
 export interface UploadRequest {
   campaignId: string;

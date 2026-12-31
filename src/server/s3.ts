@@ -1,7 +1,7 @@
 /** Phase 2: the private proof-image bucket (S3 integration: BUCKET_NAME / BUCKET_REGION). Server-side only. */
 import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { GET_URL_SECONDS, PUT_URL_SECONDS } from "./validate";
+import { GET_URL_SECONDS, PUT_URL_SECONDS, putHeaders } from "./validate";
 
 let client: S3Client | null = null;
 function s3() {
@@ -15,13 +15,14 @@ function bucket() {
 }
 
 /**
- * Short-lived presigned PUT link. Content-Type and Content-Length are part of the signature, so S3 refuses an upload
- * with another type or another size (403 SignatureDoesNotMatch).
+ * Short-lived presigned PUT link. Content-Type, Content-Length and If-None-Match: * are part of the signature, so S3
+ * refuses an upload with another type or another size (403 SignatureDoesNotMatch), and a second PUT to the same key
+ * (412 PreconditionFailed): each link uploads once only. The bucket's CORS allows the if-none-match header.
  */
 export async function presignPut(key: string, contentType: string, size: number): Promise<{ url: string; headers: Record<string, string> }> {
-  const cmd = new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType, ContentLength: size });
-  const url = await getSignedUrl(s3(), cmd, { expiresIn: PUT_URL_SECONDS, signableHeaders: new Set(["content-type", "content-length"]) });
-  return { url, headers: { "Content-Type": contentType } };
+  const cmd = new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType, ContentLength: size, IfNoneMatch: "*" });
+  const url = await getSignedUrl(s3(), cmd, { expiresIn: PUT_URL_SECONDS, signableHeaders: new Set(["content-type", "content-length", "if-none-match"]) });
+  return { url, headers: putHeaders(contentType) };
 }
 
 export async function presignGet(key: string): Promise<string> {
