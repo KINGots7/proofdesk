@@ -1,0 +1,31 @@
+d001/border: identical | Likely copy of #4 | matching areas: 9 of 10 strips | text 1223 chars
+d001/clock: identical | Needs a look: possible copy of #4 | matching areas: 9 of 10 strips | text 1296 chars
+d001/clock-crop: identical | Needs a look: possible copy of #4 | matching areas: 9 of 10 strips | text 1281 chars
+d001/cropped: identical | Needs a look: possible copy of #4 | matching areas: 9 of 10 strips | text 1143 chars
+d001/recompressed: identical | Likely copy of #4 | matching areas: 9 of 10 strips | text 1163 chars
+d002/border: identical | Needs a look: possible copy of #25 | - | text 1292 chars
+d002/clock: identical | Needs a look: possible copy of #25 | matching areas: 10 of 10 strips | text 1280 chars
+d002/clock-crop: identical | Needs a look: possible copy of #25 | matching areas: 10 of 10 strips | text 1454 chars
+d002/cropped: identical | Needs a look: possible copy of #25 | matching areas: 10 of 10 strips | text 1148 chars
+d002/recompressed: identical | Likely copy of #25 | matching areas: 10 of 10 strips | text 1166 chars
+d003/border: identical | Likely copy of #41 | matching areas: 7 of 10 strips | text 1227 chars
+d003/clock: identical | Needs a look: possible copy of #41 | matching areas: 7 of 10 strips | text 1279 chars
+d003/clock-crop: identical | Needs a look: possible copy of #41 | matching areas: 7 of 10 strips | text 1314 chars
+d003/cropped: identical | Needs a look: possible copy of #41 | matching areas: 6 of 10 strips | text 1191 chars
+d003/recompressed: identical | Likely copy of #41 | matching areas: 7 of 10 strips | text 1168 chars
+d004/border: identical | Likely copy of #84 | matching areas: 9 of 10 strips | text 1121 chars
+d004/clock: identical | Needs a look: possible copy of #84 | matching areas: 10 of 10 strips | text 1285 chars
+d004/clock-crop: identical | Needs a look: possible copy of #84 | matching areas: 9 of 10 strips | text 1457 chars
+d004/cropped: identical | Needs a look: possible copy of #84 | matching areas: 9 of 10 strips | text 1192 chars
+d004/recompressed: identical | Likely copy of #84 | matching areas: 9 of 10 strips | text 1169 chars
+d006/border: identical | Likely copy of #94 | matching areas: 8 of 10 strips | text 1228 chars
+d006/clock: identical | Needs a look: possible copy of #94 | matching areas: 8 of 10 strips | text 1375 chars
+d006/clock-crop: identical | Needs a look: possible copy of #94 | matching areas: 7 of 10 strips | text 1458 chars
+d006/cropped: identical | Needs a look: possible copy of #94 | matching areas: 7 of 10 strips | text 1149 chars
+d006/recompressed: identical | Likely copy of #94 | matching areas: 8 of 10 strips | text 1146 chars
+d017/border: identical | Needs a look: possible copy of #29 | - | text 1297 chars
+d017/clock: identical | Needs a look: possible copy of #29 | matching areas: 6 of 10 strips | text 1302 chars
+d017/clock-crop: identical | Needs a look: possible copy of #29 | matching areas: 6 of 10 strips | text 1331 chars
+d017/cropped: identical | Needs a look: possible copy of #29 | matching areas: 6 of 10 strips | text 1153 chars
+d017/recompressed: identical | Likely copy of #29 | matching areas: 6 of 10 strips | text 1173 chars
+30/30 identical (fields: badge, headline, strongest, areas, alsoMatched, text; 'text' = the whole result panel with details opened, timing and upload time masked)

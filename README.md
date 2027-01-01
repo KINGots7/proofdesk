@@ -42,9 +42,10 @@ Every pass mark was committed before the test set it was measured on existed, an
 | Copies caught | 93-100% synthetic held-out, 9/9 real (Phase 1, mark 90%); 49-50 of 50 on the fresh same-post set (Phase 1.5) |
 | "Same post, different screenshot" level (Phase 1.6) | missed: 44 of 50 copies caught at every level (mark 90%), so it stays off |
 | Crop rescue (Phase 3C / 3D) | rule kept at 40 inliers: no change in honest results, 9 of 10 top crops caught on the test set |
-| Unit tests | `npx vitest run`: 21 files, 203 tests |
+| Unit tests | `npx vitest run`: 22 files, 212 tests |
 | Row level security, uploads, limits (on the deployed preview) | Phase 2 checks 43/43 with `--no-delete` (46/46 with deletion in Phase 3B), Phase 3A 36/36 (Phase 3B), Phase 4 32/32; deleting a campaign removes its proof, image and saved AI result, 14/14 (Phase 5) |
 | Pages (direct open and refresh, preview and production) | 15/15 |
+| "Try to fool it" speed (mid-range phone profile, Slow 4G, 4x CPU) | final verdict identical on 30/30 proofs x presets; "Recompressed": first match shown 4.3 s after the click once the engine has loaded while editing (before: 143 s, the old code loaded the engine only at the click); [docs/fool-fast](docs/fool-fast/README.md) |
 
 **Phase 4, AI "Check rules": missed, so left out.** We tried reading the post's author handle from each proof with
 Amazon Nova Lite (Bedrock) to compare it with the submitted handle. On 30 pre-registered synthetic proofs it read

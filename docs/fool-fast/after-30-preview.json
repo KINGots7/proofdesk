@@ -1,0 +1,358 @@
+{
+  "d002/cropped": {
+    "badge": "Needs a look: possible copy of #25",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "25",
+    "areas": [
+      "matching areas: 10 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #25\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #25 (cropped 8% top, 6% bottom; re-saved as JPEG quality 92). The visible content is identical. The status bar was cropped out or isn't visible, so we can't confirm it's the same file. Check both contributors. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#25 Demo Ben Rao @demo_ben02\nSubmitted 15 Dec 2026, 07:12 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n Content: 0 of 450 areas differ (0.0%)\n Status bar: not visible in both images\nTechnical details\nEvidence (measured)\n572 matching features\nmatching areas: 10 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t11 (pHash 22, dHash 11)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t572 of 780 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t10 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\t8:59 vs ?\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 24587,
+    "errors": []
+  },
+  "d002/recompressed": {
+    "badge": "Likely copy of #25",
+    "headline": "Caught.",
+    "strongest": "25",
+    "areas": [
+      "matching areas: 10 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #25\nCaught.\n\nYou edited #25 (resized to 60%; re-saved as JPEG quality 45). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#25 Demo Ben Rao @demo_ben02\nSubmitted 15 Dec 2026, 07:12 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 499 areas differ (0.0%)\n Status bar: matches (129 areas)\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n130 matching features\nmatching areas: 10 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 3)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t130 of 191 matches\t○ no\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t10 / 10 strips\t◐ yes, but only 130 matching features\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 7365,
+    "errors": []
+  },
+  "d002/border": {
+    "badge": "Needs a look: possible copy of #25",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "25",
+    "areas": [],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #25\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #25 (resized to 80%; 9% border (#ffffff); re-saved as JPEG quality 80). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#25 Demo Ben Rao @demo_ben02\nSubmitted 15 Dec 2026, 07:12 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 501 areas differ (0.0%)\n Status bar: matches (149 areas)\nTechnical details\nEvidence (measured)\n210 matching features but only in 10 of 10 strips (cropped or partly blank screenshot?): kept for review, never Likely copy\nSignals\nSignal\tValue\tMatched\nHash distance\t14 (pHash 14, dHash 14)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t210 of 315 matches\t○ no\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t10 / 10 strips\t◐ yes, but only 210 matching features\nRule: ≥ 6 needed\nStatus-bar clock\t8:59 vs ?\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 9827,
+    "errors": []
+  },
+  "d002/clock": {
+    "badge": "Needs a look: possible copy of #25",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "25",
+    "areas": [
+      "matching areas: 10 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #25\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #25 (status-bar clock edited to 9:41; re-saved as JPEG quality 92). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#25 Demo Ben Rao @demo_ben02\nSubmitted 15 Dec 2026, 07:12 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 0 of 497 areas differ (0.0%)\n Status bar: 17 of 149 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n1063 matching features\nmatching areas: 10 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 3)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t1063 of 1104 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t10 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 13605,
+    "errors": []
+  },
+  "d002/clock-crop": {
+    "badge": "Needs a look: possible copy of #25",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "25",
+    "areas": [
+      "matching areas: 10 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #25\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #25 (cropped 5% bottom; resized to 85%; status-bar clock edited to 9:41; re-saved as JPEG quality 70). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#25 Demo Ben Rao @demo_ben02\nSubmitted 15 Dec 2026, 07:12 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 0 of 482 areas differ (0.0%)\n Status bar: 17 of 149 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\n240 matching features\nmatching areas: 10 of 10 strips\nsimilar image hash (distance 6 of 64)\ndifferent status-bar clocks 8:59 vs 9:41 (feature match kept for review)\nSignals\nSignal\tValue\tMatched\nHash distance\t6 (pHash 8, dHash 6)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t240 of 365 matches\t◐ yes, but the clocks differ\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t10 / 10 strips\t◐ yes, but the clocks differ\nRule: ≥ 6 needed\nStatus-bar clock\t8:59 vs 9:41\t○ no\nRule: different clocks: feature match kept for review (Needs a look)\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 10984,
+    "errors": []
+  },
+  "d006/cropped": {
+    "badge": "Needs a look: possible copy of #94",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "94",
+    "areas": [
+      "matching areas: 7 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #94\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #94 (cropped 8% top, 6% bottom; re-saved as JPEG quality 92). The visible content is identical. The status bar was cropped out or isn't visible, so we can't confirm it's the same file. Check both contributors. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#94 Demo Fola Martin @demo_fola06\nSubmitted 17 Dec 2026, 04:52 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n Content: 0 of 368 areas differ (0.0%)\n Status bar: not visible in both images\nTechnical details\nEvidence (measured)\n620 matching features\nmatching areas: 7 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t9 (pHash 12, dHash 9)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t620 of 682 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t7 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\t2:00 vs ?\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 28239,
+    "errors": []
+  },
+  "d006/recompressed": {
+    "badge": "Likely copy of #94",
+    "headline": "Caught.",
+    "strongest": "94",
+    "areas": [
+      "matching areas: 8 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #94\nCaught.\n\nYou edited #94 (resized to 60%; re-saved as JPEG quality 45). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#94 Demo Fola Martin @demo_fola06\nSubmitted 17 Dec 2026, 04:52 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 394 areas differ (0.0%)\n Status bar: matches (100 areas)\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n171 matching features\nmatching areas: 8 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 2)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t171 of 194 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t8 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 8126,
+    "errors": []
+  },
+  "d006/border": {
+    "badge": "Likely copy of #94",
+    "headline": "Caught.",
+    "strongest": "94",
+    "areas": [
+      "matching areas: 8 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #94\nCaught.\n\nYou edited #94 (resized to 80%; 9% border (#ffffff); re-saved as JPEG quality 80). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#94 Demo Fola Martin @demo_fola06\nSubmitted 17 Dec 2026, 04:52 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 397 areas differ (0.0%)\n Status bar: matches (100 areas)\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n327 matching features\nmatching areas: 8 of 10 strips\nuniform border trimmed from the later image before comparing\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 3)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t327 of 373 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t8 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 28385,
+    "errors": []
+  },
+  "d006/clock": {
+    "badge": "Needs a look: possible copy of #94",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "94",
+    "areas": [
+      "matching areas: 8 of 10 strips"
+    ],
+    "alsoMatched": "Also matched: #54 (needs a look). In a campaign the reviewer sees the strongest one first.",
+    "text": "Needs a look: possible copy of #94\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #94 (status-bar clock edited to 9:41; re-saved as JPEG quality 92). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#94 Demo Fola Martin @demo_fola06\nSubmitted 17 Dec 2026, 04:52 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 0 of 393 areas differ (0.0%)\n Status bar: 19 of 100 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n1067 matching features\nmatching areas: 8 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 3)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t1067 of 1084 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t8 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.\n\nAlso matched: #54 (needs a look). In a campaign the reviewer sees the strongest one first.",
+    "ms": 22670,
+    "errors": []
+  },
+  "d006/clock-crop": {
+    "badge": "Needs a look: possible copy of #94",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "94",
+    "areas": [
+      "matching areas: 7 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #94\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #94 (cropped 5% bottom; resized to 85%; status-bar clock edited to 9:41; re-saved as JPEG quality 70). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#94 Demo Fola Martin @demo_fola06\nSubmitted 17 Dec 2026, 04:52 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 0 of 378 areas differ (0.0%)\n Status bar: 18 of 100 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\n343 matching features\nmatching areas: 7 of 10 strips\nsimilar image hash (distance 8 of 64)\ndifferent status-bar clocks 2:00 vs 9:41 (feature match kept for review)\nSignals\nSignal\tValue\tMatched\nHash distance\t8 (pHash 10, dHash 8)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t343 of 390 matches\t◐ yes, but the clocks differ\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t7 / 10 strips\t◐ yes, but the clocks differ\nRule: ≥ 6 needed\nStatus-bar clock\t2:00 vs 9:41\t○ no\nRule: different clocks: feature match kept for review (Needs a look)\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 12410,
+    "errors": []
+  },
+  "d003/cropped": {
+    "badge": "Needs a look: possible copy of #41",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "41",
+    "areas": [
+      "matching areas: 6 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #41\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #41 (cropped 8% top, 6% bottom; re-saved as JPEG quality 92). The visible content is identical. The status bar was cropped out or isn't visible, so we can't confirm it's the same file. Check both contributors. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#41 Demo Chi Adeyemi @demo_chi03\nSubmitted 15 Dec 2026, 19:46 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n Content: 0 of 324 areas differ (0.0%)\n Status bar: not visible in both images\nTechnical details\nEvidence (measured)\n504 matching features\nmatching areas: 6 of 10 strips\nsimilar image hash (distance 8 of 64)\nSignals\nSignal\tValue\tMatched\nHash distance\t8 (pHash 8, dHash 12)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t504 of 625 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t6 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\t3:17 vs ?\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 15341,
+    "errors": []
+  },
+  "d003/recompressed": {
+    "badge": "Likely copy of #41",
+    "headline": "Caught.",
+    "strongest": "41",
+    "areas": [
+      "matching areas: 7 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #41\nCaught.\n\nYou edited #41 (resized to 60%; re-saved as JPEG quality 45). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#41 Demo Chi Adeyemi @demo_chi03\nSubmitted 15 Dec 2026, 19:46 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 372 areas differ (0.0%)\n Status bar: matches (111 areas)\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n119 matching features\nmatching areas: 7 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 1)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t119 of 145 matches\t○ no\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t7 / 10 strips\t◐ yes, but only 119 matching features\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 6146,
+    "errors": []
+  },
+  "d003/border": {
+    "badge": "Likely copy of #41",
+    "headline": "Caught.",
+    "strongest": "41",
+    "areas": [
+      "matching areas: 7 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #41\nCaught.\n\nYou edited #41 (resized to 80%; 9% border (#ffffff); re-saved as JPEG quality 80). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#41 Demo Chi Adeyemi @demo_chi03\nSubmitted 15 Dec 2026, 19:46 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 367 areas differ (0.0%)\n Status bar: matches (147 areas)\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n237 matching features\nmatching areas: 7 of 10 strips\nuniform border trimmed from the later image before comparing\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 2)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t237 of 306 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t7 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 7570,
+    "errors": []
+  },
+  "d003/clock": {
+    "badge": "Needs a look: possible copy of #41",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "41",
+    "areas": [
+      "matching areas: 7 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #41\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #41 (status-bar clock edited to 9:41; re-saved as JPEG quality 92). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#41 Demo Chi Adeyemi @demo_chi03\nSubmitted 15 Dec 2026, 19:46 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 0 of 361 areas differ (0.0%)\n Status bar: 35 of 147 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n928 matching features\nmatching areas: 7 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 1)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t928 of 942 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t7 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 15761,
+    "errors": []
+  },
+  "d003/clock-crop": {
+    "badge": "Needs a look: possible copy of #41",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "41",
+    "areas": [
+      "matching areas: 7 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #41\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #41 (cropped 5% bottom; resized to 85%; status-bar clock edited to 9:41; re-saved as JPEG quality 70). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#41 Demo Chi Adeyemi @demo_chi03\nSubmitted 15 Dec 2026, 19:46 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 0 of 348 areas differ (0.0%)\n Status bar: 35 of 147 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 3 of 64)\n320 matching features\nmatching areas: 7 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t3 (pHash 4, dHash 3)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t320 of 406 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t7 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 12721,
+    "errors": []
+  },
+  "d004/cropped": {
+    "badge": "Needs a look: possible copy of #84",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "84",
+    "areas": [
+      "matching areas: 9 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #84\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #84 (cropped 8% top, 6% bottom; re-saved as JPEG quality 92). The visible content is identical. The status bar was cropped out or isn't visible, so we can't confirm it's the same file. Check both contributors. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#84 Demo Dana Martin @demo_dana04\nSubmitted 16 Dec 2026, 22:56 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n Content: 0 of 442 areas differ (0.0%)\n Status bar: not visible in both images\nTechnical details\nEvidence (measured)\n622 matching features\nmatching areas: 9 of 10 strips\nsimilar image hash (distance 8 of 64)\nSignals\nSignal\tValue\tMatched\nHash distance\t8 (pHash 18, dHash 8)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t622 of 727 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t9 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\t6:03 vs ?\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 20962,
+    "errors": []
+  },
+  "d004/recompressed": {
+    "badge": "Likely copy of #84",
+    "headline": "Caught.",
+    "strongest": "84",
+    "areas": [
+      "matching areas: 9 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #84\nCaught.\n\nYou edited #84 (resized to 60%; re-saved as JPEG quality 45). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#84 Demo Dana Martin @demo_dana04\nSubmitted 16 Dec 2026, 22:56 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 482 areas differ (0.0%)\n Status bar: matches (116 areas)\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n134 matching features\nmatching areas: 9 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 2, dHash 0)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t134 of 171 matches\t○ no\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t9 / 10 strips\t◐ yes, but only 134 matching features\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 6782,
+    "errors": []
+  },
+  "d004/border": {
+    "badge": "Likely copy of #84",
+    "headline": "Caught.",
+    "strongest": "84",
+    "areas": [
+      "matching areas: 9 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #84\nCaught.\n\nYou edited #84 (resized to 80%; 9% border (#ffffff); re-saved as JPEG quality 80). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#84 Demo Dana Martin @demo_dana04\nSubmitted 16 Dec 2026, 22:56 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 491 areas differ (0.0%)\n Status bar: matches (153 areas)\nTechnical details\nEvidence (measured)\n270 matching features\nmatching areas: 9 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t14 (pHash 14, dHash 14)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t270 of 351 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t9 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\t6:03 vs ?\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 9005,
+    "errors": []
+  },
+  "d004/clock": {
+    "badge": "Needs a look: possible copy of #84",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "84",
+    "areas": [
+      "matching areas: 10 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #84\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #84 (status-bar clock edited to 9:41; re-saved as JPEG quality 92). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#84 Demo Dana Martin @demo_dana04\nSubmitted 16 Dec 2026, 22:56 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 0 of 490 areas differ (0.0%)\n Status bar: 32 of 153 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n1098 matching features\nmatching areas: 10 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 1)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t1098 of 1128 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t10 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 14280,
+    "errors": []
+  },
+  "d004/clock-crop": {
+    "badge": "Needs a look: possible copy of #84",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "84",
+    "areas": [
+      "matching areas: 9 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #84\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #84 (cropped 5% bottom; resized to 85%; status-bar clock edited to 9:41; re-saved as JPEG quality 70). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#84 Demo Dana Martin @demo_dana04\nSubmitted 16 Dec 2026, 22:56 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 0 of 470 areas differ (0.0%)\n Status bar: 24 of 116 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\n275 matching features\nmatching areas: 9 of 10 strips\nsimilar image hash (distance 4 of 64)\ndifferent status-bar clocks 6:03 vs 9:41 (feature match kept for review)\nSignals\nSignal\tValue\tMatched\nHash distance\t4 (pHash 4, dHash 5)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t275 of 365 matches\t◐ yes, but the clocks differ\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t9 / 10 strips\t◐ yes, but the clocks differ\nRule: ≥ 6 needed\nStatus-bar clock\t6:03 vs 9:41\t○ no\nRule: different clocks: feature match kept for review (Needs a look)\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 9148,
+    "errors": []
+  },
+  "d001/cropped": {
+    "badge": "Needs a look: possible copy of #4",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "4",
+    "areas": [
+      "matching areas: 9 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #4\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #4 (cropped 8% top, 6% bottom; re-saved as JPEG quality 92). The visible content is identical. The status bar was cropped out or isn't visible, so we can't confirm it's the same file. Check both contributors. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#4 Demo Ada Mensah @demo_ada01\nSubmitted 14 Dec 2026, 11:02 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n Content: 0 of 403 areas differ (0.0%)\n Status bar: not visible in both images\nTechnical details\nEvidence (measured)\n526 matching features\nmatching areas: 9 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t12 (pHash 16, dHash 12)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t526 of 681 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t9 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\t? vs ?\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 12753,
+    "errors": []
+  },
+  "d001/recompressed": {
+    "badge": "Likely copy of #4",
+    "headline": "Caught.",
+    "strongest": "4",
+    "areas": [
+      "matching areas: 9 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #4\nCaught.\n\nYou edited #4 (resized to 60%; re-saved as JPEG quality 45). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#4 Demo Ada Mensah @demo_ada01\nSubmitted 14 Dec 2026, 11:02 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 420 areas differ (0.0%)\n Status bar: matches (86 areas)\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n129 matching features\nmatching areas: 9 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 1)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t129 of 165 matches\t○ no\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t9 / 10 strips\t◐ yes, but only 129 matching features\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 7709,
+    "errors": []
+  },
+  "d001/border": {
+    "badge": "Likely copy of #4",
+    "headline": "Caught.",
+    "strongest": "4",
+    "areas": [
+      "matching areas: 9 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #4\nCaught.\n\nYou edited #4 (resized to 80%; 9% border (#ffffff); re-saved as JPEG quality 80). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#4 Demo Ada Mensah @demo_ada01\nSubmitted 14 Dec 2026, 11:02 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 432 areas differ (0.0%)\n Status bar: matches (122 areas)\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n262 matching features\nmatching areas: 9 of 10 strips\nuniform border trimmed from the later image before comparing\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 0)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t262 of 326 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t9 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 10228,
+    "errors": []
+  },
+  "d001/clock": {
+    "badge": "Needs a look: possible copy of #4",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "4",
+    "areas": [
+      "matching areas: 9 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #4\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #4 (status-bar clock edited to 9:41; re-saved as JPEG quality 92). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#4 Demo Ada Mensah @demo_ada01\nSubmitted 14 Dec 2026, 11:02 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 1 of 431 areas differ (0.2%), 1 marked region\n Status bar: 77 of 148 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 2 of 64)\n1055 matching features\nmatching areas: 9 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t2 (pHash 10, dHash 2)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t1055 of 1106 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t9 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 13584,
+    "errors": []
+  },
+  "d001/clock-crop": {
+    "badge": "Needs a look: possible copy of #4",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "4",
+    "areas": [
+      "matching areas: 9 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #4\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #4 (cropped 5% bottom; resized to 85%; status-bar clock edited to 9:41; re-saved as JPEG quality 70). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#4 Demo Ada Mensah @demo_ada01\nSubmitted 14 Dec 2026, 11:02 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 1 of 407 areas differ (0.2%), 1 marked region\n Status bar: 62 of 111 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\n324 matching features\nmatching areas: 9 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t11 (pHash 14, dHash 11)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t324 of 442 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t9 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\t? vs 9:41\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 11264,
+    "errors": []
+  },
+  "d017/cropped": {
+    "badge": "Needs a look: possible copy of #29",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "29",
+    "areas": [
+      "matching areas: 6 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #29\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #29 (cropped 8% top, 6% bottom; re-saved as JPEG quality 92). The visible content is identical. The status bar was cropped out or isn't visible, so we can't confirm it's the same file. Check both contributors. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#29 Demo Quinn Lindqvist @demo_quinn17\nSubmitted 15 Dec 2026, 08:15 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n Content: 0 of 354 areas differ (0.0%)\n Status bar: not visible in both images\nTechnical details\nEvidence (measured)\n475 matching features\nmatching areas: 6 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t10 (pHash 10, dHash 10)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t475 of 614 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t6 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\t? vs ?\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 12925,
+    "errors": []
+  },
+  "d017/recompressed": {
+    "badge": "Likely copy of #29",
+    "headline": "Caught.",
+    "strongest": "29",
+    "areas": [
+      "matching areas: 6 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Likely copy of #29\nCaught.\n\nYou edited #29 (resized to 60%; re-saved as JPEG quality 45). Very strong match with the earlier submission. Check both contributors before deciding. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#29 Demo Quinn Lindqvist @demo_quinn17\nSubmitted 15 Dec 2026, 08:15 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 383 areas differ (0.0%)\n Status bar: matches (79 areas)\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 0 of 64)\n112 matching features\nmatching areas: 6 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t0 (pHash 0, dHash 3)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t112 of 147 matches\t○ no\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t6 / 10 strips\t◐ yes, but only 112 matching features\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 8292,
+    "errors": []
+  },
+  "d017/border": {
+    "badge": "Needs a look: possible copy of #29",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "29",
+    "areas": [],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #29\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #29 (resized to 80%; 9% border (#ffffff); re-saved as JPEG quality 80). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#29 Demo Quinn Lindqvist @demo_quinn17\nSubmitted 15 Dec 2026, 08:15 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the two images are the same: content and status bar match.\n\n Content: 0 of 391 areas differ (0.0%)\n Status bar: matches (113 areas)\nTechnical details\nEvidence (measured)\n213 matching features but only in 6 of 10 strips (cropped or partly blank screenshot?): kept for review, never Likely copy\nSignals\nSignal\tValue\tMatched\nHash distance\t12 (pHash 12, dHash 20)\t○ no\nRule: ≤ 3 = near-identical image\nContent inliers\t213 of 271 matches\t○ no\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t6 / 10 strips\t◐ yes, but only 213 matching features\nRule: ≥ 6 needed\nStatus-bar clock\t? vs ?\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 9713,
+    "errors": []
+  },
+  "d017/clock": {
+    "badge": "Needs a look: possible copy of #29",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "29",
+    "areas": [
+      "matching areas: 6 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #29\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #29 (status-bar clock edited to 9:41; re-saved as JPEG quality 92). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#29 Demo Quinn Lindqvist @demo_quinn17\nSubmitted 15 Dec 2026, 08:15 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 1 of 390 areas differ (0.3%), 1 marked region\n Status bar: 77 of 147 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\nnear-identical image hash (distance 2 of 64)\n855 matching features\nmatching areas: 6 of 10 strips\nSignals\nSignal\tValue\tMatched\nHash distance\t2 (pHash 4, dHash 2)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t855 of 878 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t6 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\tnot read\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 10791,
+    "errors": []
+  },
+  "d017/clock-crop": {
+    "badge": "Needs a look: possible copy of #29",
+    "headline": "Caught, at the lower level: a reviewer would look at it.",
+    "strongest": "29",
+    "areas": [
+      "matching areas: 6 of 10 strips"
+    ],
+    "alsoMatched": "",
+    "text": "Needs a look: possible copy of #29\nCaught, at the lower level: a reviewer would look at it.\n\nYou edited #29 (cropped 5% bottom; resized to 85%; status-bar clock edited to 9:41; re-saved as JPEG quality 70). Weaker or conflicting match with the earlier submission. Not cleared automatically: a reviewer decides. Checked in X s.\n\nWhat's different\nMatching features\nDEMO PROOF (SUBMITTED EARLIER)\n#29 Demo Quinn Lindqvist @demo_quinn17\nSubmitted 15 Dec 2026, 08:15 UTC\nTHIS SUBMISSION (LATER)\nYour edited upload\nSubmitted <now>\nWhat's different\n\nLined up on top of each other, the status bar differs (marked): for example a different clock or battery.\n\n Content: 1 of 366 areas differ (0.3%), 1 marked region\n Status bar: 64 of 111 areas differ, 1 marked region\nTechnical details\nEvidence (measured)\n198 matching features\nmatching areas: 6 of 10 strips\nsimilar image hash (distance 6 of 64)\nSignals\nSignal\tValue\tMatched\nHash distance\t6 (pHash 6, dHash 9)\t● matched\nRule: ≤ 3 = near-identical image\nContent inliers\t198 of 264 matches\t● matched\nRule: ≥ 220 (≥ 170 if hash ≤ 8)\nStrip spread\t6 / 10 strips\t● matched\nRule: ≥ 6 needed\nStatus-bar clock\t? vs 9:41\t○ no\nRule: tie-breaker / veto only\nRule\n\nLikely copy needs at most 1% of content areas to differ and a matching status bar. Anything else the first check flagged is Needs a look.",
+    "ms": 9569,
+    "errors": []
+  }
+}

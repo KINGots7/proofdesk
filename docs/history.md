@@ -111,3 +111,8 @@ Also: honest people get "Needs a look" often (58-77% of honest people at N = 100
 Demo: `/demo` -> "Try to fool it" lets you crop, resize, recompress, frame or clock-edit a synthetic demo proof in the browser and run the real engine on it; heavy crops get through, and the page says so.
 
 Screenshots: [docs/phase1-likely-copy.png](phase1-likely-copy.png), [docs/phase1-needs-a-look.png](phase1-needs-a-look.png) (a clock-edited copy), [docs/phase1-try-to-fool-it.png](phase1-try-to-fool-it.png).
+
+## Fool-fast (2027-01-01, freeze exception)
+"Try to fool it" compares the 100 demo proofs cheapest hash distance first, shows the strongest match so far with
+"Still checking the rest…" and preloads the engine while the visitor edits. Final verdict identical on all 30 proofs x
+presets (local, preview, production); engine unchanged. Times and method: [fool-fast/README.md](fool-fast/README.md).
