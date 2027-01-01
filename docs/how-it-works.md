@@ -23,6 +23,7 @@ const result = compare(fpA, fingerprint(imageDataB));
 
 - `src/engine/`: framework-free duplicate-check engine (`index.ts` is the public API, `node.ts` is the Node-only image loader, `browser.ts` is the canvas loader, `clock-tesseract.ts` is optional status-bar clock OCR)
 - `src/app/`: Next.js (App Router) app
+- `src/lib/opencv-browser.ts`: in the browser only (an alias in `next.config.ts`), opencv.js comes from `public/engine/opencv-<sha>.js.gz` (the gzipped original, made by `scripts/gzip-opencv.mjs` before dev/build), with download progress and a fallback to the bundled chunk ([engine-download](engine-download/README.md)); Node and the tests load the package directly
 - `scripts/compare.ts`: CLI that compares two images
 - `scripts/eval.ts`: evaluation harness (`npm run eval:all`): synthetic + private real screenshots at four compression levels; results in `docs/eval-results.md`
 - `scripts/eval-per-person.ts`: Phase 1 per-person false flags and copier catch from the eval's pair rows (pre-registered in `docs/phase1-pass-marks.md`); `scripts/split.ts` is the tuning / held-out split

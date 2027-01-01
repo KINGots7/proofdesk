@@ -116,3 +116,9 @@ Screenshots: [docs/phase1-likely-copy.png](phase1-likely-copy.png), [docs/phase1
 "Try to fool it" compares the 100 demo proofs cheapest hash distance first, shows the strongest match so far with
 "Still checking the rest…" and preloads the engine while the visitor edits. Final verdict identical on all 30 proofs x
 presets (local, preview, production); engine unchanged. Times and method: [fool-fast/README.md](fool-fast/README.md).
+
+## Engine download (2027-01-01, freeze exception)
+The browser loads opencv.js as a gzipped static file with its hash in its name (3.75 MB instead of the 24.6 MB
+uncompressed chunk), decompressed with DecompressionStream and run from a blob URL, with "Loading the checker… N%";
+it falls back to the old chunk if anything fails. Same opencv file and version, engine unchanged; verdicts 30/30
+identical with both loaders. Times and method: [engine-download/README.md](engine-download/README.md).
