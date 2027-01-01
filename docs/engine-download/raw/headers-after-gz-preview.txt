@@ -1,0 +1,17 @@
+HTTP/2 200 
+server: CloudFront
+content-type: application/gzip
+content-length: 3754423
+date: Fri, 01 Jan 2027 18:19:40 GMT
+etag: "692288f3758925a1dca740cfacd5e4b5"
+cache-control: public, max-age=31536000, immutable
+x-amplify-cache: Miss
+accept-ranges: bytes
+x-cache: Miss from cloudfront
+via: 1.1 312cc2b2351d4d9512783521cd4a9fcc.cloudfront.net (CloudFront)
+x-amz-cf-pop: IAD55-P10
+x-amz-cf-id: iO1VKqrtH_9QNfqx6eqGiNO_wwtyF2J51UohhW9jVfqes3RWaUI8Cw==
+age: 0
+x-content-type-options: nosniff
+strict-transport-security: max-age=47304000
+
