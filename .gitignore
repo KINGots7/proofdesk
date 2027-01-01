@@ -31,6 +31,8 @@ __pycache__/
 # tesseract.js worker/core copied from node_modules by scripts/copy-tesseract.mjs (prebuild/predev)
 public/tesseract/worker.min.js
 public/tesseract/tesseract-core*
+# gzipped opencv.js made by scripts/gzip-opencv.mjs (prebuild/predev)
+public/engine/
 eval/samepost/images/
 eval/samepost2/images/
 eval/demoset/images/

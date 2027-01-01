@@ -16,6 +16,7 @@ import { IDENTICAL_NO_BAR, isIdenticalNoBar } from "@/components/wording";
 import { compareTwoStage } from "@/lib/ocr";
 import { NO_EDITS, PRESETS, applyEdits, describeEdits, withPreset, type Edits } from "@/lib/edits";
 import { cheapHashDistance, checkOrder, rank, strongest } from "@/lib/fool-order";
+import { engineLoadText, onEngineLoad } from "@/lib/engine-load";
 import { ImageWithOverlay, SignalsTable } from "../../review/ReviewClient";
 
 /** Originals from the synthetic demo set: the first proof of each phone model / theme in eval/demoset/labels.json. */
@@ -126,8 +127,9 @@ export default function FoolClient() {
       const blob = await applyEdits(im, edits);
       const url = URL.createObjectURL(blob);
       urls.current.push(url);
-      setBusy("Loading the engine…");
-      await init();
+      // "Loading the checker… 40%" while the gzipped engine downloads (it usually started when the page opened)
+      const stop = onEngineLoad((s) => setBusy(engineLoadText(s)));
+      try { await init(); } finally { stop(); }
       const d = await demo();
       const img = await loadImageFromBlob(blob);
       const fp = fingerprint(img);

@@ -6,9 +6,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/copy-tesseract.mjs",
+    "predev": "node scripts/copy-tesseract.mjs && node scripts/gzip-opencv.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/copy-tesseract.mjs",
+    "prebuild": "node scripts/copy-tesseract.mjs && node scripts/gzip-opencv.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

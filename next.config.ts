@@ -14,12 +14,20 @@ const nextConfig: NextConfig = {
   },
   // sharp: Node scripts/tests and (Phase 4) the server-side downscale before the AI reading; keep it out of client bundles.
   serverExternalPackages: ["sharp"],
+  // The gzipped opencv.js has its content hash in its name: cache it for a year.
+  async headers() {
+    return [{ source: "/engine/:file", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
+  },
   turbopack: {
     // opencv.js has `require("fs")` / `require("path")` inside Node-only branches; stub them in the browser bundle.
     resolveAlias: {
       fs: { browser: "./src/app/empty-module.ts" },
       path: { browser: "./src/app/empty-module.ts" },
       crypto: { browser: "./src/app/empty-module.ts" },
+      // Engine download (2027-01-01): in the browser only, the engine's `import "@techstark/opencv-js"` gets the loader
+      // that fetches the gzipped original file (public/engine, made by scripts/gzip-opencv.mjs) and falls back to the
+      // bundled chunk. Only the bare name is redirected; the fallback imports the file by its subpath.
+      "@techstark/opencv-js": { browser: "./src/lib/opencv-browser.ts" },
     },
   },
 };
