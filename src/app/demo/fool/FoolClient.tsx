@@ -9,17 +9,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadImageFromBlob } from "@/engine/browser";
 import { fingerprint, init, type CompareResult, type Fingerprint, type ImageDataLike } from "@/engine/index";
 import { unpackFingerprints } from "@/data/fingerprint-pack";
-import { VERDICT_RANK, submissionNumbers, verdictLabel } from "@/data/logic";
+import { submissionNumbers, verdictLabel } from "@/data/logic";
 import type { Submission } from "@/data/types";
 import { TechnicalDetails, VerdictBadge, WhatsDifferent, verdictExplainer } from "@/components/verdict";
 import { IDENTICAL_NO_BAR, isIdenticalNoBar } from "@/components/wording";
 import { compareTwoStage } from "@/lib/ocr";
 import { NO_EDITS, PRESETS, applyEdits, describeEdits, withPreset, type Edits } from "@/lib/edits";
+import { cheapHashDistance, checkOrder, rank, strongest } from "@/lib/fool-order";
 import { ImageWithOverlay, SignalsTable } from "../../review/ReviewClient";
 
 /** Originals from the synthetic demo set: the first proof of each phone model / theme in eval/demoset/labels.json. */
 const SAMPLES = ["d002", "d006", "d003", "d004", "d001", "d017"];
-const RANK = VERDICT_RANK;
 
 let demoP: Promise<{ subs: Submission[]; fps: Record<string, Fingerprint> }> | null = null;
 function demo() {
@@ -42,7 +42,10 @@ function demoImage(s: Submission): Promise<ImageDataLike> {
   return p;
 }
 
-interface Hit { sub: Submission; r: CompareResult }
+/** `order` = position in submission order (used to break ties exactly as the old submission-ordered loop did). */
+interface Hit { sub: Submission; r: CompareResult; order: number }
+/** Shown while the check is still running: the strongest match found so far. Always replaced by the final Outcome. */
+interface Early { best: Hit; done: number; total: number }
 interface Outcome { best: Hit; flagged: Hit[]; ms: number; edits: Edits; source: Submission; url: string }
 
 function Slider({ label, value, min, max, step = 1, unit = "%", onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
@@ -64,12 +67,19 @@ export default function FoolClient() {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [out, setOut] = useState<Outcome | null>(null);
+  const [early, setEarly] = useState<Early | null>(null);
   const [view, setView] = useState<"diff" | "matches">("diff");
   const imgEl = useRef<HTMLImageElement | null>(null);
   const urls = useRef<string[]>([]);
   useEffect(() => () => { for (const u of urls.current) URL.revokeObjectURL(u); }, []);
 
-  useEffect(() => { demo().then((d) => setSubs(d.subs), (e) => setLoadErr(String(e))); }, []);
+  useEffect(() => {
+    demo().then((d) => {
+      setSubs(d.subs);
+      // start loading the engine (opencv.js) while the visitor picks and edits a proof; the check still awaits it
+      init().catch(() => { /* retried by the check, which shows the error */ });
+    }, (e) => setLoadErr(String(e)));
+  }, []);
   const num = useMemo(() => submissionNumbers(subs), [subs]);
   const byId = useMemo(() => new Map(subs.map((s) => [s.id, s])), [subs]);
   const source = byId.get(sampleId);
@@ -108,7 +118,7 @@ export default function FoolClient() {
   const check = useCallback(async () => {
     const im = imgEl.current;
     if (!im || !source) return;
-    setErr(""); setOut(null);
+    setErr(""); setOut(null); setEarly(null);
     const t0 = performance.now();
     try {
       setBusy("Saving the edited file…");
@@ -122,21 +132,35 @@ export default function FoolClient() {
       const img = await loadImageFromBlob(blob);
       const fp = fingerprint(img);
       // The edited proof is submitted now: it is the LATER submission of every pair (A = demo proof, B = upload).
-      const hits: Hit[] = [];
+      // Every demo proof is still compared; only the order changes: cheap hash distance first, so a likely match is
+      // usually found in the first few comparisons and shown at once. The final pick does not depend on the order.
       const others = [...d.subs].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
-      for (let i = 0; i < others.length; i++) {
+      const order = checkOrder(others.length, (i) => { const efp = d.fps[others[i]!.id]; return efp ? cheapHashDistance(efp, fp) : undefined; });
+      const hits: Hit[] = [];
+      let shown: Hit | undefined;
+      for (let k = 0; k < order.length; k++) {
+        const i = order[k]!;
         const s = others[i]!;
-        setBusy(`Comparing with demo proof ${i + 1} of ${others.length}…`);
+        setBusy(`Comparing with demo proof ${k + 1} of ${others.length}…`);
         const efp = d.fps[s.id];
         if (!efp) continue;
         const r = await compareTwoStage(efp, fp, { a: () => demoImage(s), b: async () => img });
-        hits.push({ sub: s, r });
-        if (i % 5 === 4) await new Promise((res) => setTimeout(res, 0)); // keep the page responsive
+        hits.push({ sub: s, r, order: i });
+        // show the strongest match found so far (same ranking as the final pick), marked as still checking
+        const best = strongest(hits.filter((h) => h.r.verdict !== "not-flagged"));
+        if (best && best !== shown) {
+          shown = best;
+          setEarly({ best, done: k + 1, total: others.length });
+          await new Promise((res) => setTimeout(res, 0)); // let the page show it now
+        } else if (shown) setEarly((e) => (e ? { ...e, done: k + 1 } : e));
+        if (k % 5 === 4) await new Promise((res) => setTimeout(res, 0)); // keep the page responsive
       }
-      const strength = (h: Hit) => RANK[h.r.verdict] * 1e6 + h.r.metrics.contentInliers;
-      hits.sort((a, b) => strength(b) - strength(a));
-      setOut({ best: hits[0]!, flagged: hits.filter((h) => h.r.verdict !== "not-flagged"), ms: performance.now() - t0, edits, source, url });
+      const ranked = rank(hits);
+      // the final result replaces the early one in the same render: the page never shows both, and never keeps an early claim
+      setEarly(null);
+      setOut({ best: ranked[0]!, flagged: ranked.filter((h) => h.r.verdict !== "not-flagged"), ms: performance.now() - t0, edits, source, url });
     } catch (e) {
+      setEarly(null);
       setErr(e instanceof Error ? e.message : String(e));
     }
     setBusy("");
@@ -202,7 +226,24 @@ export default function FoolClient() {
           </p>
         </div>
         <div>
-          {!out && preview && (
+          {!out && early && (
+            <div data-testid="fool-early" aria-live="polite">
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
+                <VerdictBadge verdict={early.best.r.verdict} otherNumber={early.best.r.verdict === "same-post" ? undefined : n(early.best.sub)} />
+                <strong style={{ fontSize: 16 }}>Match found so far.</strong>
+              </div>
+              <p style={{ fontSize: 14, margin: "4px 0 6px" }} data-testid="still-checking">
+                Still checking the rest… ({early.done} of {early.total})
+              </p>
+              <p className="muted" style={{ fontSize: 13, margin: "0 0 10px", lineHeight: 1.5 }}>
+                Strongest so far: #{n(early.best.sub)} with {early.best.r.metrics.contentInliers} matching features. This is replaced by the
+                final result when every demo proof has been compared; a stronger match can still change it.
+              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={early.best.sub.imageSrc!} alt={`Demo proof #${n(early.best.sub)}`} style={{ width: 200, maxWidth: "100%", border: "1px solid #d1d5db", borderRadius: 6 }} />
+            </div>
+          )}
+          {!out && !early && preview && (
             <figure style={{ margin: 0 }}>
               <figcaption className="muted" style={{ fontSize: 13, marginBottom: 6 }}>Your edited file: {preview.w}×{preview.h}, {(preview.blob.size / 1024).toFixed(0)} KB</figcaption>
               {/* eslint-disable-next-line @next/next/no-img-element */}
